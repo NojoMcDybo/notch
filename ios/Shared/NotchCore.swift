@@ -114,7 +114,7 @@ enum NotchNet {
         if let v = UIDevice.current.identifierForVendor?.uuidString { items["id"] = v }
         if let r = UserDefaults.standard.string(forKey: "role") { items["rolle"] = r }
         if let u = UserDefaults.standard.string(forKey: "usbUDID") { items["udid"] = u }
-        let q =items.sorted { $0.key < $1.key }.map { "\($0.key)=\(enc($0.value))" }.joined(separator: "&")
+        let q = items.sorted { $0.key < $1.key }.map { "\($0.key)=\(enc($0.value))" }.joined(separator: "&")
         return URL(string: "\(base)/\(path)?\(q)")
     }
 
