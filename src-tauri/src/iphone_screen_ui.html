@@ -6,9 +6,11 @@
  html,body{background:transparent !important}
  body{padding:0 !important;gap:0 !important;height:100vh;overflow:hidden;user-select:none}
  #topbar,.tray,#bottom-row,.hw,#hw-tooltip,#stage::before{display:none !important}
- #workspace,#stage-wrap{padding:0 !important;gap:0 !important;width:100vw;height:100vh;
+ /* rechts ein schmaler Streifen (--ng-side) fuer Menueknopf und Griff, das iPhone mittig links davon */
+ body{--ng-side:52px}
+ #workspace,#stage-wrap{padding:0 !important;gap:0 !important;width:calc(100vw - var(--ng-side));height:100vh;
    align-items:center !important;justify-content:center !important}
- #stage{width:100vw;height:100vh;align-items:center !important}
+ #stage{width:calc(100vw - var(--ng-side));height:100vh;align-items:center !important}
  #device-frame{margin:auto}
  body.frame-on #device-frame{box-shadow:0 0 0 1px #4a4d55,0 0 0 2px #16171a !important}
 
@@ -20,22 +22,27 @@
  #ng-ui{position:fixed;inset:0;pointer-events:none;z-index:40;
    font-family:"Segoe UI Variable Text","Segoe UI",sans-serif;color:#fff;font-size:13px}
  #ng-ui>*{pointer-events:auto}
- #ng-orb,#ng-grip{opacity:0;transition:opacity .25s ease,transform .25s ease}
- body:hover #ng-orb,body:hover #ng-grip,body.ng-open #ng-orb{opacity:1}
- /* --ng-in: Abstand vom Fensterrand bis sicher ins Bild (Rahmen + Rundung), setzt das Skript */
- #ng-orb{position:absolute;top:var(--ng-in,14px);right:var(--ng-in,14px);width:38px;height:38px;border-radius:50%;
-   display:grid;place-items:center;cursor:pointer;padding:0;color:#fff}
+ #ng-grip{opacity:0;transition:opacity .25s ease}
+ body:hover #ng-grip{opacity:1}
+ /* Menueknopf ausserhalb des iPhones im Streifen; dunkler Grund, weil Glas ueber dem Desktop nichts verwischt */
+ #ng-orb{position:absolute;top:6px;right:7px;width:38px;height:38px;border-radius:50%;
+   display:grid;place-items:center;cursor:pointer;padding:0;color:#fff;background-color:rgba(24,24,28,.62);
+   opacity:.7;transition:opacity .25s ease,transform .25s ease}
+ body:hover #ng-orb,body.ng-open #ng-orb{opacity:1}
  #ng-orb:hover{transform:scale(1.06)}
+ /* Rest des Streifens: Fenster daran verschieben */
+ #ng-side{position:absolute;top:50px;right:0;bottom:0;width:var(--ng-side);cursor:grab;display:none}
+ body.ng-tauri #ng-side{display:block}
  #ng-orb svg{width:18px;height:18px;transition:transform .3s ease}
  body.ng-open #ng-orb svg{transform:rotate(90deg)}
  /* Griff zum Verschieben des rahmenlosen Fensters (nur in der Notch, nicht im Browser) */
- #ng-grip{position:absolute;top:8px;left:50%;width:84px;height:20px;margin-left:-42px;border-radius:999px;
+ #ng-grip{position:absolute;top:8px;left:calc((100vw - var(--ng-side)) / 2);width:84px;height:20px;margin-left:-42px;border-radius:999px;
    cursor:grab;display:none}
  #ng-grip::after{content:"";position:absolute;left:28px;right:28px;top:8px;height:4px;border-radius:2px;
    background:rgba(255,255,255,.75);pointer-events:none}
  body.ng-tauri #ng-grip{display:block}
- #ng-panel{position:absolute;top:calc(var(--ng-in,14px) + 46px);right:var(--ng-in,14px);bottom:var(--ng-in,14px);
-   width:min(264px,calc(100vw - 2 * var(--ng-in,14px)));
+ #ng-panel{position:absolute;top:50px;right:7px;bottom:7px;
+   width:min(264px,calc(100vw - 14px));background-color:rgba(24,24,28,.35);
    border-radius:26px;padding:14px;box-sizing:border-box;overflow-y:auto;
    transform-origin:top right;transform:scale(.9) translateY(-8px);opacity:0;visibility:hidden;
    transition:opacity .22s ease,transform .26s cubic-bezier(.2,.9,.3,1.2),visibility .22s}
@@ -51,7 +58,7 @@
  .ng-sec{margin:14px 4px 6px;font-size:11px;font-weight:600;letter-spacing:.6px;text-transform:uppercase;
    color:rgba(255,255,255,.62)}
  .ng-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
- .ng-tile{display:flex;flex-direction:column;align-items:center;gap:5px;padding:10px 2px 8px;
+ .ng-tile{display:flex;flex-direction:column;align-items:center;gap:5px;padding:10px 2px 8px;text-align:center;line-height:1.15;
    border-radius:16px;border:1px solid rgba(255,255,255,.16);background:rgba(255,255,255,.09);
    color:#fff;font:inherit;font-size:11px;cursor:pointer;transition:background .15s ease,transform .1s ease}
  .ng-tile:hover{background:rgba(255,255,255,.20)}
@@ -77,6 +84,7 @@
 <!--split-->
 <div id="ng-ui">
  <div id="ng-grip" class="ng" data-tauri-drag-region title="Fenster verschieben"></div>
+ <div id="ng-side" data-tauri-drag-region title="Fenster verschieben"></div>
  <button id="ng-orb" class="ng" type="button" title="Menü" aria-label="Menü" aria-expanded="false">
   <svg viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg>
  </button>
@@ -93,9 +101,21 @@
    <button class="ng-tile" data-btn="volume-up" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="M4 10v4h4l5 4V6L8 10z"/><path d="M17 9a4 4 0 0 1 0 6M19.5 6.5a7.5 7.5 0 0 1 0 11"/></svg>Lauter</button>
    <button class="ng-tile" data-btn="volume-down" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="M4 10v4h4l5 4V6L8 10z"/><path d="M17 9a4 4 0 0 1 0 6"/></svg>Leiser</button>
    <button class="ng-tile" data-btn="mute" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="M4 10v4h4l5 4V6L8 10z"/><path d="M17 10l4 4M21 10l-4 4"/></svg>Stumm</button>
-   <button class="ng-tile" data-swipe="left" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5M10 7l-5 5 5 5"/></svg>Wischen</button>
-   <button class="ng-tile" data-swipe="right" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M14 7l5 5-5 5"/></svg>Wischen</button>
+   <button class="ng-tile" data-click="sound-toggle" id="ng-sound" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V6l10-2v12"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="16.5" cy="16" r="2.5"/></svg>Ton am PC</button>
    <button class="ng-tile" data-click="screenshot" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>Foto</button>
+  </div>
+  <div class="ng-sec">Gesten</div>
+  <div class="ng-grid">
+   <button class="ng-tile" data-g="home" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V6M7 11l5-5 5 5M8 21h8"/></svg>Start&shy;seite</button>
+   <button class="ng-tile" data-g="apps" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="6" width="7" height="12" rx="1.5"/><rect x="14" y="6" width="7" height="12" rx="1.5"/></svg>App-Wechsel</button>
+   <button class="ng-tile" data-g="back" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg>Zurück</button>
+   <button class="ng-tile" data-g="control" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="7" height="7" rx="2"/><rect x="13" y="4" width="7" height="7" rx="2"/><rect x="4" y="13" width="7" height="7" rx="2"/><circle cx="16.5" cy="16.5" r="3.5"/></svg>Kontroll&shy;zentrum</button>
+   <button class="ng-tile" data-g="notes" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z"/><path d="M10 20a2 2 0 0 0 4 0"/></svg>Mittei&shy;lungen</button>
+   <button class="ng-tile" data-g="search" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="6"/><path d="M20 20l-4.5-4.5"/></svg>Suche</button>
+  </div>
+  <div class="ng-row" style="margin-top:8px">
+   <button class="ng-tile" data-g="left" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5M10 7l-5 5 5 5"/></svg>Wischen</button>
+   <button class="ng-tile" data-g="right" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M14 7l5 5-5 5"/></svg>Wischen</button>
   </div>
   <div class="ng-sec">Ansicht</div>
   <div class="ng-grid">
@@ -105,6 +125,9 @@
    <button class="ng-tile" data-click="frame-toggle" id="ng-frame" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="6" y="2.5" width="12" height="19" rx="3"/></svg>Rahmen</button>
    <button class="ng-tile" data-click="reload-window" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 5v5h-5"/><path d="M19.5 10A8 8 0 1 0 20 14"/></svg>Neu laden</button>
    <button class="ng-tile" data-click="restart" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M12 3v8"/><path d="M7 6a8 8 0 1 0 10 0"/></svg>Neustart</button>
+   <button class="ng-tile" data-size="0.85" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 14h6v6M20 10h-6V4M14 10l6-6M4 20l6-6"/></svg>Kleiner</button>
+   <button class="ng-tile" data-size="1.18" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4h6v6M10 20H4v-6M20 4l-6 6M4 20l6-6"/></svg>Größer</button>
+   <button class="ng-tile" data-size="0" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="2.5" width="12" height="19" rx="3"/><path d="M10 18h4"/></svg>Pixel 1:1</button>
   </div>
   <div class="ng-sec">Zwischenablage</div>
   <div id="ng-clip"></div>
@@ -151,14 +174,17 @@
     new MutationObserver(mirror).observe(document.body, { attributes: true, attributeFilter: ['class'] });
     mirror();
 
-    // Das Bild fuellt das Fenster; das Fenster folgt dem Seitenverhaeltnis des iPhones, wenn es sich dreht
+    // Das Bild fuellt das Fenster links vom Streifen; das Fenster folgt dem Seitenverhaeltnis des iPhones
     const MARGIN = 3;   // Platz fuer den Ring um den Rahmen
+    const SIDE = 52;    // Streifen rechts (--ng-side im Stil)
     let fittedLandscape = null;
+    let phoneShort = 0; // kurze Seite des Bildes in CSS-Pixeln, bleibt beim Drehen gleich
+    const ringOf = () => 1 + (document.body.classList.contains('frame-on') ? 2 * BEZEL_RATIO : 0);
     window.fitCanvasToViewport = function () {
         if (!canvas.width || !canvas.height) return;
         const frameOn = document.body.classList.contains('frame-on');
-        const ring = 1 + (frameOn ? 2 * BEZEL_RATIO : 0);
-        const availW = Math.max(40, innerWidth - 2 * MARGIN) / ring;
+        const ring = ringOf();
+        const availW = Math.max(40, innerWidth - SIDE - 2 * MARGIN) / ring;
         const availH = Math.max(40, innerHeight - 2 * MARGIN) / ring;
         const scale = Math.min(availW / canvas.width, availH / canvas.height);
         const w = canvas.width * scale, h = canvas.height * scale;
@@ -168,28 +194,39 @@
         const fs = $('device-frame').style;
         fs.setProperty('--screen-r', (short * 0.125) + 'px');
         fs.setProperty('--bezel', (frameOn ? short * BEZEL_RATIO : 0) + 'px');
-        const inset = (innerWidth - w * ring) / 2 + (frameOn ? short * BEZEL_RATIO : 0) + short * 0.125 * 0.35;
-        document.body.style.setProperty('--ng-in', Math.max(10, Math.round(inset)) + 'px');
         const landscape = canvas.width > canvas.height;
         if (landscape !== fittedLandscape) {
+            const first = fittedLandscape === null;
             fittedLandscape = landscape;
-            snapWindow();
+            if (first || !phoneShort) phoneShort = short;
+            sizeWindow(phoneShort);   // gedreht: gleiche Groesse, andere Ausrichtung
+        } else {
+            phoneShort = short;
         }
     };
-    // Fenster genau um das iPhone legen: kurze Seite behalten, lange Seite passend (nach Drehen und nach Ziehen)
-    function snapWindow() {
-        if (!label || !canvas.width || !canvas.height) return;
-        const frameOn = document.body.classList.contains('frame-on');
-        const ring = 1 + (frameOn ? 2 * BEZEL_RATIO : 0);
-        const landscape = canvas.width > canvas.height;
-        const s = Math.min(innerWidth, innerHeight);
+    // Fenster genau um das iPhone (kurze Seite `short`) plus Streifen legen
+    function sizeWindow(short) {
+        if (!label || !canvas.width || !canvas.height || !short) return;
+        const ring = ringOf();
         const aspect = Math.max(canvas.width, canvas.height) / Math.min(canvas.width, canvas.height);
-        const long = Math.round(((s - 2 * MARGIN) / ring) * aspect * ring + 2 * MARGIN);
-        const [w, h] = landscape ? [long, s] : [s, long];
+        const landscape = canvas.width > canvas.height;
+        // nicht groesser als der Bildschirm, nicht kleiner als bedienbar
+        const maxShort = Math.min(
+            (screen.availWidth - SIDE - 2 * MARGIN) / ring / (landscape ? aspect : 1),
+            (screen.availHeight - 2 * MARGIN) / ring / (landscape ? 1 : aspect));
+        short = Math.max(120, Math.min(short, maxShort));
+        const pw = landscape ? short * aspect : short, ph = landscape ? short : short * aspect;
+        const w = Math.round(pw * ring + 2 * MARGIN + SIDE), h = Math.round(ph * ring + 2 * MARGIN);
         if (Math.abs(w - innerWidth) > 3 || Math.abs(h - innerHeight) > 3) {
             win('set_size', { value: { Logical: { width: w, height: h } } });
+            // gewachsen: so verschieben, dass das Fenster ganz auf dem Bildschirm bleibt
+            const l = screen.availLeft || 0, t = screen.availTop || 0;
+            const x = Math.max(l, Math.min(screenX, l + screen.availWidth - w));
+            const y = Math.max(t, Math.min(screenY, t + screen.availHeight - h));
+            if (x !== screenX || y !== screenY) win('set_position', { value: { Logical: { x, y } } });
         }
     }
+    const snapWindow = () => sizeWindow(phoneShort);
     let snapTimer = 0;
     window.addEventListener('resize', () => {
         window.fitCanvasToViewport();
@@ -198,6 +235,91 @@
     });
     new MutationObserver(() => { window.fitCanvasToViewport(); snapWindow(); }).observe(document.body, { attributes: true, attributeFilter: ['class'] });
     window.fitCanvasToViewport();
+    // Groesse: Kachel-Faktor, 0 = ein Bildpunkt des iPhones je Bildschirmpunkt (am schaerfsten, falls er passt)
+    const resizeBy = (f) => sizeWindow(f ? phoneShort * f : Math.min(canvas.width, canvas.height) / devicePixelRatio);
+    document.querySelectorAll('#ng-panel [data-size]').forEach((b) =>
+        b.addEventListener('click', () => resizeBy(Number(b.dataset.size))));
+
+    // Gesten: Wege in Anteilen des sichtbaren Bildes (0..1, oben links = 0/0); touchCoords rechnet die Drehung um.
+    // Alle Beruehrungen laufen nacheinander, damit „loslassen“ nie vor der letzten Bewegung ankommt.
+    let touchQ = Promise.resolve();
+    const send = (type, u, v, edge) => {
+        const r = canvas.getBoundingClientRect();
+        const c = touchCoords({ clientX: r.left + u * r.width, clientY: r.top + v * r.height });
+        return (touchQ = touchQ.then(() => postJson('/touch', { type, x: c.x, y: c.y, edge: edge || 0 })));
+    };
+    // Randkennung fuer iOS (1 oben, 2 links, 3 unten, 4 rechts), am Geraet gemessen, also nach der Drehung
+    const edgeAt = (u, v) => {
+        const r = canvas.getBoundingClientRect();
+        const c = touchCoords({ clientX: r.left + u * r.width, clientY: r.top + v * r.height });
+        const E = 1200;   // ~2 % vom Rand
+        return c.y <= E ? 1 : c.x <= E ? 2 : c.y >= 65535 - E ? 3 : c.x >= 65535 - E ? 4 : 0;
+    };
+    const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+    const GESTURES = {   // [von u, v, nach u, v, Dauer ms, Halten ms]
+        home: [0.5, 1, 0.5, 0.55, 220, 0],
+        apps: [0.5, 1, 0.5, 0.62, 300, 700],
+        back: [0, 0.5, 0.65, 0.5, 260, 0],
+        control: [0.93, 0, 0.88, 0.5, 260, 0],
+        notes: [0.3, 0, 0.3, 0.65, 260, 0],
+        search: [0.5, 0.35, 0.5, 0.65, 260, 0],
+        left: [0.92, 0.5, 0.08, 0.5, 220, 0],
+        right: [0.08, 0.5, 0.92, 0.5, 220, 0],
+    };
+    let busy = false;
+    async function gesture(name) {
+        const g = GESTURES[name];
+        if (!g || busy) return;
+        busy = true;
+        const [u0, v0, u1, v1, ms, hold] = g, n = 12, edge = edgeAt(u0, v0);
+        send('contact', u0, v0, edge);
+        for (let i = 1; i <= n; i++) {
+            await sleep(ms / n);
+            send('contact', u0 + (u1 - u0) * i / n, v0 + (v1 - v0) * i / n, edge);
+        }
+        if (hold) await sleep(hold);
+        await send('release', u1, v1, edge);
+        busy = false;
+    }
+    document.querySelectorAll('#ng-panel [data-g]').forEach((b) => b.addEventListener('click', () => {
+        setOpen(false);
+        gesture(b.dataset.g);
+    }));
+
+    // Mausrad = mit dem Finger ziehen (Rad runter schiebt den Inhalt hoch); Strg+Rad aendert die Fenstergroesse
+    let wheel = null, wheelTimer = 0;
+    const wheelEnd = () => { if (wheel) { send('release', wheel.u, wheel.v); wheel = null; } };
+    canvas.addEventListener('wheel', (e) => {
+        e.preventDefault();
+        if (e.ctrlKey) { resizeBy(e.deltaY < 0 ? 1.08 : 1 / 1.08); return; }
+        if (busy) return;
+        const r = canvas.getBoundingClientRect();
+        const unit = e.deltaMode === 1 ? 40 : e.deltaMode === 2 ? r.height : 1;
+        const cap = (d) => Math.max(-0.25, Math.min(0.25, d));
+        const du = cap(-e.deltaX * unit / r.width), dv = cap(-e.deltaY * unit / r.height);
+        const clamp = (x, lo, hi) => Math.max(lo, Math.min(hi, x));
+        const begin = () => {
+            // Start dort, wo die Maus steht, aber weit genug vom Rand, damit der Zug Platz hat
+            wheel = { u: clamp((e.clientX - r.left) / r.width, 0.1, 0.9), v: clamp((e.clientY - r.top) / r.height, 0.28, 0.72) };
+            send('contact', wheel.u, wheel.v);
+        };
+        if (!wheel) begin();
+        let u = wheel.u + du, v = wheel.v + dv;
+        if (u < 0.04 || u > 0.96 || v < 0.04 || v > 0.96) {   // Rand erreicht: loslassen, neu ansetzen
+            wheelEnd();
+            begin();
+            u = wheel.u + du; v = wheel.v + dv;
+        }
+        wheel.u = u; wheel.v = v;
+        send('contact', u, v);
+        clearTimeout(wheelTimer);
+        wheelTimer = setTimeout(wheelEnd, 140);
+    }, { passive: false });
+
+    // Ton-Kachel zeigt, ob der Ton laeuft (Originalknopf: „Disable Sound“ = an)
+    const soundMirror = () => $('ng-sound').classList.toggle('on', /disable/i.test($('sound-toggle').textContent || ''));
+    new MutationObserver(soundMirror).observe($('sound-toggle'), { childList: true, characterData: true, subtree: true });
+    soundMirror();
 
     // WebView2 (Notch-Fenster) liefert die HEVC-Frames mit falschen Massen: kodiert 1184×2576, aber angezeigt
     // 1280×720 und sichtbar 1184×720. Der Viewer zeichnete dann nur einen Streifen und liess die Drehung weg
