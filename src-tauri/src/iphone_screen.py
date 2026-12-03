@@ -1,14 +1,16 @@
 """Notch: iPhone-Bildschirm mit Bedienung am PC (gestartet von iphone_screen.rs).
 
 Startet die Web-Ansicht von pymobiledevice3 (`developer core-device display serve-web`, doronz88, GPL-3.0;
-nicht Teil der Notch, der Nutzer installiert es selbst). Einzige Aenderung: Beruehrungen gehen ueber den
-Indigo-HID-Dienst. Der Weg der Ansicht (universal HID, `send_touchscreen`) meldete auf iOS 27.2 „ok“, wirkte
-aber nicht; `hid tap`/`hid drag` (Indigo) wirkten.
+nicht Teil der Notch, der Nutzer installiert es selbst). Aenderungen:
+- Beruehrungen gehen ueber den Indigo-HID-Dienst. Der Weg der Ansicht (universal HID, `send_touchscreen`) meldete
+  auf iOS 27.2 „ok“, wirkte aber nicht; `hid tap`/`hid drag` (Indigo) wirkten.
+- Die Seite bekommt die Notch-Oberflaeche aus `iphone_screen_ui.html` daneben (nur das iPhone, Menue in Glas).
 
 Aufruf: python -I iphone_screen.py [Optionen von serve-web], z. B. --udid <UDID> --http-port 53320
 """
 import json
 import sys
+from pathlib import Path
 
 from pymobiledevice3.remote.core_device import hid_service as hs
 from pymobiledevice3.remote.core_device import screen_stream as ss
@@ -42,6 +44,23 @@ async def _touch(self, body: bytes):
 
 
 ss.ScreenStreamServer._handle_touch = _touch
+
+
+def _notch_page(html: bytes, ui: str) -> bytes:
+    """Notch-Oberflaeche (iphone_screen_ui.html: Stil | Menue | Skript) in die Ansicht setzen."""
+    style, menu, script = ui.split("<!--split-->")
+    page = html.decode("utf-8")
+    tag = '<script src="/viewer.js"></script>'
+    if tag not in page or "</head>" not in page:
+        return html  # andere pymobiledevice3-Version: Originalansicht lassen
+    page = page.replace("</head>", style + "</head>", 1)
+    page = page.replace(tag, menu + tag + script, 1)
+    return page.encode("utf-8")
+
+
+_ui = Path(__file__).with_name("iphone_screen_ui.html")
+if _ui.is_file():
+    ss.VIEWER_HTML = _notch_page(ss.VIEWER_HTML, _ui.read_text(encoding="utf-8"))
 
 if __name__ == "__main__":
     from pymobiledevice3.__main__ import main

@@ -22,6 +22,8 @@ pub const ACT_ID: &str = "notch:iphone:screen";
 const WINDOW: &str = "iphone-screen";
 const PORT: u16 = 53320;
 const SCRIPT: &str = include_str!("iphone_screen.py");
+/// Fensteroberflaeche (nur das iPhone, Menue in Glas); das Skript setzt sie in die Ansicht von pymobiledevice3
+const UI: &str = include_str!("iphone_screen_ui.html");
 
 static CHILD: Mutex<Option<Child>> = Mutex::new(None);
 static STARTING: Mutex<bool> = Mutex::new(false);
@@ -89,6 +91,7 @@ pub fn open(app: &AppHandle) -> Result<(), String> {
         .ok_or("Kein iPhone am Kabel")?;
     let script = app.path().app_data_dir().map_err(|e| e.to_string())?.join("iphone_screen.py");
     std::fs::write(&script, SCRIPT).map_err(|e| e.to_string())?;
+    std::fs::write(script.with_file_name("iphone_screen_ui.html"), UI).map_err(|e| e.to_string())?;
     {
         let mut s = STARTING.lock().unwrap();
         if *s {
@@ -150,8 +153,13 @@ fn start(app: &AppHandle, exe: &std::path::Path, py: &std::path::Path, script: &
         let url = format!("http://127.0.0.1:{PORT}/");
         let built = tauri::WebviewWindowBuilder::new(&h, WINDOW, tauri::WebviewUrl::External(url.parse().expect("feste Adresse")))
             .title("iPhone")
-            .inner_size(460.0, 900.0)
-            .min_inner_size(300.0, 400.0)
+            // nur das iPhone: ohne Rahmen, durchsichtig; die Seite legt das Fenster um das Bild (set_size),
+            // verschoben wird am Griff oben, Schliessen/Minimieren im Menue (capabilities/iphone-screen.json)
+            .decorations(false)
+            .transparent(true)
+            .shadow(false)
+            .inner_size(900.0, 440.0)
+            .min_inner_size(160.0, 160.0)
             .resizable(true)
             // gleiche Browser-Argumente wie die anderen Fenster (eine WebView2-Umgebung)
             .additional_browser_args(
