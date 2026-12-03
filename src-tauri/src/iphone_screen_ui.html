@@ -22,7 +22,8 @@
  #ng-ui>*{pointer-events:auto}
  #ng-orb,#ng-grip{opacity:0;transition:opacity .25s ease,transform .25s ease}
  body:hover #ng-orb,body:hover #ng-grip,body.ng-open #ng-orb{opacity:1}
- #ng-orb{position:absolute;top:14px;right:14px;width:38px;height:38px;border-radius:50%;
+ /* --ng-in: Abstand vom Fensterrand bis sicher ins Bild (Rahmen + Rundung), setzt das Skript */
+ #ng-orb{position:absolute;top:var(--ng-in,14px);right:var(--ng-in,14px);width:38px;height:38px;border-radius:50%;
    display:grid;place-items:center;cursor:pointer;padding:0;color:#fff}
  #ng-orb:hover{transform:scale(1.06)}
  #ng-orb svg{width:18px;height:18px;transition:transform .3s ease}
@@ -33,7 +34,8 @@
  #ng-grip::after{content:"";position:absolute;left:28px;right:28px;top:8px;height:4px;border-radius:2px;
    background:rgba(255,255,255,.75);pointer-events:none}
  body.ng-tauri #ng-grip{display:block}
- #ng-panel{position:absolute;top:60px;right:14px;bottom:14px;width:min(264px,calc(100vw - 28px));
+ #ng-panel{position:absolute;top:calc(var(--ng-in,14px) + 46px);right:var(--ng-in,14px);bottom:var(--ng-in,14px);
+   width:min(264px,calc(100vw - 2 * var(--ng-in,14px)));
    border-radius:26px;padding:14px;box-sizing:border-box;overflow-y:auto;
    transform-origin:top right;transform:scale(.9) translateY(-8px);opacity:0;visibility:hidden;
    transition:opacity .22s ease,transform .26s cubic-bezier(.2,.9,.3,1.2),visibility .22s}
@@ -166,6 +168,8 @@
         const fs = $('device-frame').style;
         fs.setProperty('--screen-r', (short * 0.125) + 'px');
         fs.setProperty('--bezel', (frameOn ? short * BEZEL_RATIO : 0) + 'px');
+        const inset = (innerWidth - w * ring) / 2 + (frameOn ? short * BEZEL_RATIO : 0) + short * 0.125 * 0.35;
+        document.body.style.setProperty('--ng-in', Math.max(10, Math.round(inset)) + 'px');
         const landscape = canvas.width > canvas.height;
         if (landscape !== fittedLandscape) {
             fittedLandscape = landscape;
