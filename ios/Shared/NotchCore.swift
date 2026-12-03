@@ -109,7 +109,12 @@ enum NotchNet {
         if level >= 0 { items["akku"] = String(format: "%.2f", level) }
         items["laedt"] = [.charging, .full].contains(UIDevice.current.batteryState) ? "1" : "0"
         items["geraet"] = UIDevice.current.name
-        let q = items.sorted { $0.key < $1.key }.map { "\($0.key)=\(enc($0.value))" }.joined(separator: "&")
+        // Kennung, Rolle (Haupt-iPhone/Dock) und Kabel-UDID: so unterscheidet der PC mehrere iPhones.
+        // Die Teilen-Erweiterung kennt Rolle und UDID nicht, dann behaelt der PC die gemerkten.
+        if let v = UIDevice.current.identifierForVendor?.uuidString { items["id"] = v }
+        if let r = UserDefaults.standard.string(forKey: "role") { items["rolle"] = r }
+        if let u = UserDefaults.standard.string(forKey: "usbUDID") { items["udid"] = u }
+        let q =items.sorted { $0.key < $1.key }.map { "\($0.key)=\(enc($0.value))" }.joined(separator: "&")
         return URL(string: "\(base)/\(path)?\(q)")
     }
 

@@ -15,8 +15,12 @@ struct NotchApp: App {
                 .environmentObject(notch)
                 .task(id: phase) {
                     notch.appActive = phase == .active
-                    if phase == .background { NtfyBackground.schedule() }
+                    if phase == .background {
+                        NtfyBackground.schedule()
+                        UsbLink.shared.stop()
+                    }
                     if phase == .active {
+                        UsbLink.shared.start()
                         await notch.onActive()
                         await HealthSync.shared.auto(notch)
                     }
@@ -142,6 +146,8 @@ struct ContentView: View {
             NavigationLink { HealthView() } label: { Label("Health-Export an den PC", systemImage: "heart.text.square") }
         }
 
+        DeviceSection()
+
         NotifySection()
 
         historySection
@@ -159,7 +165,7 @@ struct ContentView: View {
     }
 
     private var statusLine: String {
-        var s = n.online ? "Verbunden" : "Nicht erreichbar"
+        var s = n.online ? (n.viaCable ? "Verbunden per Kabel" : "Verbunden im WLAN") : "Nicht erreichbar"
         if let t = n.lastCheck { s += " · geprüft " + t.formatted(date: .omitted, time: .standard) }
         return s
     }
@@ -193,5 +199,41 @@ struct ContentView: View {
                 Text("Verlauf")
             }
         }
+    }
+}
+
+/// Rolle dieses iPhones: Haupt-iPhone (unterwegs) oder Dock (fest am PC, Display bleibt an)
+struct DeviceSection: View {
+    @EnvironmentObject var n: NotchModel
+    @ObservedObject private var usb = UsbLink.shared
+    @AppStorage("role") private var role = "haupt"
+
+    var body: some View {
+        Section {
+            Picker("Rolle", selection: $role) {
+                Text("Haupt-iPhone").tag("haupt")
+                Text("Dock am PC").tag("dock")
+            }
+            HStack {
+                Label("Kabel zum PC", systemImage: "cable.connector")
+                Spacer()
+                Text(usb.linked ? "verbunden" : "nicht verbunden").foregroundStyle(.secondary)
+            }
+        } header: {
+            Text("Dieses iPhone")
+        } footer: {
+            Text(role == "dock"
+                 ? "Dock: Das Display bleibt an, solange die App offen ist. Was am PC für das iPhone bereitliegt, holt das Haupt-iPhone."
+                 : "Steckt das iPhone per Kabel am PC, läuft alles darüber (schneller, ohne WLAN). Sonst über das WLAN.")
+        }
+        .onAppear { dockAwake() }
+        .onChange(of: role) { _ in
+            dockAwake()
+            Task { await n.resolve() }   // dem PC die neue Rolle melden
+        }
+    }
+
+    private func dockAwake() {
+        UIApplication.shared.isIdleTimerDisabled = role == "dock"
     }
 }

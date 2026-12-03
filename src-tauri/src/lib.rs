@@ -18,6 +18,7 @@ mod cam_audio;
 #[path = "cam_stub.rs"]
 mod cam;
 mod iphone;
+mod iphone_screen;
 #[cfg(windows)]
 mod vcam;
 mod jarvis;
@@ -40,6 +41,7 @@ mod sport;
 mod shortcuts;
 mod thumb;
 mod timer;
+mod usb;
 mod update;
 mod voice;
 #[cfg(target_os = "macos")]
@@ -687,6 +689,7 @@ pub fn run() {
             iphone::iphone_offer,
             iphone::iphone_push,
             iphone::iphone_sendto,
+            iphone_screen::iphone_screen_open,
             ancs::ancs_set,
             cam::cam_set,
             cam::cam_setup,

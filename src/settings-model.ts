@@ -67,6 +67,8 @@ export type ShareSettings = {
   folder: string;
   /** Geraete, deren Sendungen ohne Nachfrage angenommen werden */
   trusted: { fp: string; alias: string }[];
+  /** pymobiledevice3.exe (oder ihr Ordner) fuer den iPhone-Bildschirm am PC; leer = im PATH suchen */
+  pmd3: string;
 };
 
 export type SportExpand = "off" | "goals" | "important" | "all";
@@ -123,7 +125,7 @@ export const DEFAULTS: CompactSettings = {
   folio: { flash: true, flashSec: 2 },
   fullscreen: { mode: "hide" },
   sport: { on: true, leagues: ["bl1", "dfbteam"], teams: [], scope: "all", expand: "goals", center: true, pitch: true, fullscreen: true },
-  share: { on: false, name: "", folder: "", trusted: [] },
+  share: { on: false, name: "", folder: "", trusted: [], pmd3: "" },
   voice: { engine: "openai", openaiModel: "mini", claudeModel: "haiku", wake: false },
   shortcuts: { voiceKey: "", pad: { voice: ["dpad-left", "r3"], compact: ["dpad-left", "rb"], expanded: ["dpad-left", "rt"] } },
 };
@@ -181,6 +183,7 @@ export function normalize(raw: unknown): CompactSettings {
         .filter((t) => typeof t.fp === "string" && t.fp)
         .map((t) => ({ fp: String(t.fp).slice(0, 80), alias: typeof t.alias === "string" ? t.alias.slice(0, 40) : "Gerät" }))
         .slice(0, 20),
+      pmd3: typeof sh.pmd3 === "string" ? sh.pmd3.slice(0, 400) : "",
     },
   };
 }

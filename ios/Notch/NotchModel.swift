@@ -111,11 +111,16 @@ final class NotchModel: ObservableObject {
 
     // MARK: Verbindung
 
-    /// Erste erreichbare Adresse merken; meldet dem PC nebenbei „iPhone da“ mit Akkustand
+    /// Laeuft die Verbindung gerade ueber das Kabel (UsbLink)?
+    var viaCable: Bool { base?.hasPrefix(UsbLink.base) ?? false }
+
+    /// Erste erreichbare Adresse merken; meldet dem PC nebenbei „iPhone da“ mit Akkustand.
+    /// Steckt das Kabel, zuerst dieses, sonst die zuletzt gemerkte und dann das WLAN.
     @discardableResult
     func resolve() async -> Bool {
         guard let l = link else { return false }
-        let r = await NotchNet.resolve(l, preferred: base)
+        let cable = UsbLink.shared.linked ? "\(UsbLink.base)/k/\(l.token)" : nil
+        let r = await NotchNet.resolve(l, preferred: cable ?? (viaCable ? nil : base))
         detail = r.detail
         guard let b = r.base else {
             base = nil
@@ -413,6 +418,8 @@ final class NotchModel: ObservableObject {
         guard link != nil, working == nil, !polling else { return }
         polling = true
         defer { polling = false }
+        // Kabel eingesteckt oder abgezogen: Weg neu waehlen
+        if UsbLink.shared.linked != viaCable { base = nil }
         if base == nil { await resolve() }
         if online { await fetch(quiet: true) }
         lastCheck = Date()

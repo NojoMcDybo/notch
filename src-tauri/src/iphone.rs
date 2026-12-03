@@ -48,21 +48,102 @@ const BATTERY_FOR: Duration = Duration::from_secs(6 * 3600);
 const PAGE: &str = include_str!("iphone-page.html");
 const SHORTCUT: &[u8] = include_bytes!("Notch.shortcut");
 
-#[derive(Default, Clone, Serialize, Deserialize, PartialEq)]
+/// Adresse eines iPhones, das ueber das Kabel kommt (usb.rs); wird nicht per ARP geprueft
+const VIA_USB: &str = "usb";
+
+#[derive(Default, Clone, Serialize, Deserialize, PartialEq, Debug)]
 struct Phone {
     name: String,
     ip: String,
+    /// Kennung der App (identifierForVendor); leer, solange nur der Kurzbefehl kam
+    #[serde(default)]
+    id: String,
+    /// "dock" = fest am PC (Steuerpult), sonst Haupt-iPhone
+    #[serde(default)]
+    role: String,
+    /// UDID, sobald das iPhone einmal per Kabel kam (fuer die Bildschirm-Steuerung)
+    #[serde(default)]
+    udid: String,
+}
+
+impl Phone {
+    fn dock(&self) -> bool {
+        self.role == "dock"
+    }
 }
 
 #[derive(Default)]
-struct Live {
-    phone: Option<Phone>,
+struct Known {
+    phone: Phone,
     present: bool,
     misses: u32,
     battery: Option<(u8, Instant)>,
     charging: Option<bool>,
     seen: Option<Instant>,
+}
+
+#[derive(Default)]
+struct Live {
+    /// gekoppelte iPhones, in der Reihenfolge ihrer ersten Meldung
+    phones: Vec<Known>,
     batch: Option<(Vec<&'static str>, Instant)>,
+}
+
+impl Live {
+    /// das Haupt-iPhone (erstes ohne Dock-Rolle, sonst das erste)
+    fn main(&self) -> Option<&Known> {
+        self.phones.iter().find(|k| !k.phone.dock()).or(self.phones.first())
+    }
+}
+
+/// Was eine Anfrage ueber ihr iPhone sagt (leere Felder = unbekannt, bleiben wie gemerkt)
+#[derive(Default)]
+struct Report {
+    id: String,
+    name: String,
+    ip: String,
+    role: String,
+    udid: String,
+}
+
+/// Gemerktes iPhone zu einer Anfrage: per App-Kennung, sonst (Kurzbefehl oder erste Meldung der App) per Name,
+/// sonst per Adresse. Ein Eintrag mit anderer App-Kennung wird nie uebernommen.
+fn find(phones: &[Known], r: &Report) -> Option<usize> {
+    let open = |k: &Known| k.phone.id.is_empty() || r.id.is_empty();
+    (!r.id.is_empty())
+        .then(|| phones.iter().position(|k| k.phone.id == r.id))
+        .flatten()
+        .or_else(|| phones.iter().position(|k| open(k) && !r.name.is_empty() && k.phone.name == r.name))
+        .or_else(|| phones.iter().position(|k| open(k) && r.ip != VIA_USB && k.phone.ip == r.ip))
+}
+
+/// Meldung einarbeiten -> (Index, neu im WLAN/am Kabel, geaendert und zu speichern)
+fn apply(phones: &mut Vec<Known>, r: Report) -> (usize, bool, bool) {
+    let i = find(phones, &r).unwrap_or_else(|| {
+        phones.push(Known { phone: Phone { name: "iPhone".into(), ..Default::default() }, ..Default::default() });
+        phones.len() - 1
+    });
+    let k = &mut phones[i];
+    let old = k.phone.clone();
+    let p = &mut k.phone;
+    if !r.name.is_empty() {
+        p.name = r.name;
+    }
+    p.ip = r.ip;
+    if !r.id.is_empty() {
+        p.id = r.id;
+    }
+    if r.role == "dock" || r.role == "haupt" {
+        p.role = if r.role == "dock" { r.role } else { String::new() };
+    }
+    if !r.udid.is_empty() {
+        p.udid = r.udid;
+    }
+    let arrived = !k.present;
+    k.present = true;
+    k.misses = 0;
+    k.seen = Some(Instant::now());
+    (i, arrived, k.phone != old)
 }
 
 static LIVE: LazyLock<Mutex<Live>> = LazyLock::new(Default::default);
@@ -112,19 +193,53 @@ fn same(a: &str, b: &str) -> bool {
     a.len() == b.len() && a.bytes().zip(b.bytes()).fold(0u8, |acc, (x, y)| acc | (x ^ y)) == 0
 }
 
+/// Gemerkte iPhones laden (`iphones.json`; aeltere Versionen kannten nur eines in `iphone.json`)
 fn load_phone(app: &AppHandle) {
     let mut l = LIVE.lock().unwrap();
-    if l.phone.is_none() {
-        l.phone = data_file(app, "iphone.json")
-            .and_then(|f| std::fs::read_to_string(f).ok())
-            .and_then(|s| serde_json::from_str(&s).ok());
+    if l.phones.is_empty() {
+        let read = |n: &str| data_file(app, n).and_then(|f| std::fs::read_to_string(f).ok());
+        let list: Vec<Phone> = read("iphones.json")
+            .and_then(|s| serde_json::from_str(&s).ok())
+            .or_else(|| read("iphone.json").and_then(|s| serde_json::from_str::<Phone>(&s).ok()).map(|p| vec![p]))
+            .unwrap_or_default();
+        l.phones = list.into_iter().map(|phone| Known { phone, ..Default::default() }).collect();
     }
 }
 
-fn save_phone(app: &AppHandle, p: &Phone) {
-    if let Some(f) = data_file(app, "iphone.json") {
-        let _ = std::fs::write(f, serde_json::to_string(p).unwrap_or_default());
+fn save_phones(app: &AppHandle) {
+    let list: Vec<Phone> = LIVE.lock().unwrap().phones.iter().map(|k| k.phone.clone()).collect();
+    if let Some(f) = data_file(app, "iphones.json") {
+        let _ = std::fs::write(f, serde_json::to_string(&list).unwrap_or_default());
     }
+}
+
+/// Wo ist ein iPhone gerade („per Kabel“, „im WLAN“, „zuletzt vor 5 Min“)
+fn where_now(k: &Known) -> String {
+    if k.present {
+        let mut s = if k.phone.ip == VIA_USB { "per Kabel".to_string() } else { "im WLAN".to_string() };
+        if k.charging == Some(true) {
+            s.push_str(" · lädt");
+        }
+        s
+    } else {
+        match k.seen {
+            Some(t) => format!("nicht verbunden · zuletzt {}", ago(t)),
+            None => "nicht verbunden".into(),
+        }
+    }
+}
+
+fn battery_of(k: &Known) -> Option<u8> {
+    k.battery.filter(|(_, at)| at.elapsed() < BATTERY_FOR).map(|b| b.0)
+}
+
+/// UDID fuer die Bildschirm-Steuerung: das Dock-iPhone, sonst irgendein gemerktes iPhone am Kabel
+pub(crate) fn screen_udid() -> Option<String> {
+    let on_cable = crate::usb::attached();
+    let l = LIVE.lock().unwrap();
+    let mut cands: Vec<&Phone> = l.phones.iter().map(|k| &k.phone).filter(|p| on_cable.contains(&p.udid)).collect();
+    cands.sort_by_key(|p| !p.dock());
+    cands.first().map(|p| p.udid.clone())
 }
 
 // ---------- Anzeige ----------
@@ -139,44 +254,53 @@ fn ago(t: Instant) -> String {
     }
 }
 
-/// Karte „iPhone“ (aufgeklappt): Name, Akku, im WLAN oder zuletzt gesehen. Schickt nur bei Aenderung.
+/// Karte „iPhone“ (aufgeklappt): das Haupt-iPhone mit Akku und Ort, ein Dock-iPhone in der Unterzeile.
+/// Schickt nur bei Aenderung.
 fn card(app: &AppHandle) {
+    let cable = !crate::usb::attached().is_empty();
     let a = {
         let l = LIVE.lock().unwrap();
-        let Some(p) = l.phone.clone().filter(|_| share::enabled()) else {
+        let Some(m) = l.main().filter(|_| share::enabled()) else {
             drop(l);
             activities::remove(app, CARD_ID);
             return;
         };
-        let sub = if l.present {
-            if l.charging == Some(true) { "Im WLAN · lädt".to_string() } else { "Im WLAN".to_string() }
-        } else {
-            match l.seen {
-                Some(s) => format!("Nicht im WLAN · zuletzt {}", ago(s)),
-                None => "Nicht im WLAN".into(),
+        let w = where_now(m);
+        let mut sub = format!("{}{}", w[..1].to_uppercase(), &w[1..]);
+        for d in l.phones.iter().filter(|k| k.phone.dock() && !std::ptr::eq(*k, m)) {
+            sub.push_str(&format!(" · Dock: {}", where_now(d).split(" · zuletzt").next().unwrap_or("")));
+            if let Some(b) = battery_of(d) {
+                sub.push_str(&format!(" {b} %"));
             }
-        };
-        let mut a = share::act(CARD_ID, p.name, sub);
-        if let Some((b, _)) = l.battery.filter(|(_, at)| at.elapsed() < BATTERY_FOR) {
+        }
+        let mut a = share::act(CARD_ID, m.phone.name.clone(), sub);
+        if let Some(b) = battery_of(m) {
             a.value = Some(b.to_string());
             a.unit = Some("%".into());
         }
-        a.color = Some(if l.present { "#64d2ff" } else { "#8e8e93" }.into());
+        let any = l.phones.iter().any(|k| k.present);
+        a.color = Some(if any { "#64d2ff" } else { "#8e8e93" }.into());
         a.priority = 0;
         a.actions = vec![share::btn("clip", "Zwischenablage senden", None)];
+        if cable {
+            a.actions.push(share::btn("screen", "Bildschirm", None));
+        }
         a
     };
-    let same_as_before = activities::get(CARD_ID)
-        .is_some_and(|o| o.title == a.title && o.subtitle == a.subtitle && o.value == a.value && o.color == a.color);
+    let same_as_before = activities::get(CARD_ID).is_some_and(|o| {
+        o.title == a.title && o.subtitle == a.subtitle && o.value == a.value && o.color == a.color && o.actions.len() == a.actions.len()
+    });
     if !same_as_before {
         activities::upsert(app, a);
     }
 }
 
-fn hello_pop(app: &AppHandle) {
+/// kurz „Verbunden“ in der kleinen Notch; nicht fuers Dock-iPhone, das ist ohnehin immer da
+fn hello_pop(app: &AppHandle, i: usize) {
     let (name, battery) = {
         let l = LIVE.lock().unwrap();
-        (l.phone.as_ref().map(|p| p.name.clone()).unwrap_or_default(), l.battery.map(|b| b.0))
+        let Some(k) = l.phones.get(i).filter(|k| !k.phone.dock()) else { return };
+        (k.phone.name.clone(), k.battery.map(|b| b.0))
     };
     let mut a = share::act(HELLO_ID, name, "Verbunden".into());
     if let Some(b) = battery {
@@ -232,45 +356,47 @@ pub(crate) fn show_message(app: &AppHandle, via: &str, from: &str, text: &str) {
     activities::upsert(app, a);
 }
 
-/// Jede Anfrage vom Kurzbefehl: Adresse, Name und Akku merken, „ist da“
+/// Jede Anfrage vom Kurzbefehl oder der App: Adresse, Name, Rolle und Akku merken, „ist da“
 fn seen(app: &AppHandle, ip: IpAddr, q: &str) {
-    // Anfragen vom PC selbst (Einrichtungsseite im eigenen Browser, Tests) sind kein iPhone
-    if (ip.is_loopback() || ip.to_string() == share::addr().0) && !share::test_mode() {
+    let field = |k: &str, n: usize| -> String { query(q, k).map(url_decode).unwrap_or_default().trim().chars().take(n).collect() };
+    let id = field("id", 64);
+    // Anfragen vom PC selbst (Einrichtungsseite im eigenen Browser, Tests) sind kein iPhone. Ueber das Kabel
+    // (usb.rs) kommt die App ebenfalls von 127.0.0.1, schickt aber ihre Kennung mit.
+    let local = ip.is_loopback() || ip.to_string() == share::addr().0;
+    if local && id.is_empty() && !share::test_mode() {
         return;
     }
-    let name: String = query(q, "geraet").map(url_decode).unwrap_or_default().trim().chars().take(40).collect();
+    let name = field("geraet", 40);
     let battery = query(q, "akku").and_then(|s| s.trim().replace(',', ".").parse::<f64>().ok()).map(|b| {
         // Kurzbefehle liefern je nach Version 0..1 oder 0..100
         let pct = if b <= 1.0 { b * 100.0 } else { b };
         pct.round().clamp(0.0, 100.0) as u8
     });
     let charging = query(q, "laedt").map(|s| matches!(s, "1" | "true" | "Ja" | "ja" | "yes"));
-    let (arrived, changed) = {
+    let report = Report {
+        ip: if ip.is_loopback() && !id.is_empty() { VIA_USB.to_string() } else { ip.to_string() },
+        id,
+        name,
+        role: field("rolle", 10),
+        udid: field("udid", 64),
+    };
+    let (i, arrived, changed) = {
         let mut l = LIVE.lock().unwrap();
-        let old = l.phone.clone().unwrap_or_default();
-        let p = Phone {
-            name: if name.is_empty() { if old.name.is_empty() { "iPhone".into() } else { old.name.clone() } } else { name },
-            ip: ip.to_string(),
-        };
-        let changed = (p != old).then(|| p.clone());
-        l.phone = Some(p);
-        let arrived = !l.present;
-        l.present = true;
-        l.misses = 0;
-        l.seen = Some(Instant::now());
+        let (i, arrived, changed) = apply(&mut l.phones, report);
+        let k = &mut l.phones[i];
         if let Some(b) = battery {
-            l.battery = Some((b, Instant::now()));
+            k.battery = Some((b, Instant::now()));
         }
         if charging.is_some() {
-            l.charging = charging;
+            k.charging = charging;
         }
-        (arrived, changed)
+        (i, arrived, changed)
     };
-    if let Some(p) = changed {
-        save_phone(app, &p);
+    if changed {
+        save_phones(app);
     }
     if arrived {
-        hello_pop(app);
+        hello_pop(app, i);
     }
     card(app);
     share::status_event(app);
@@ -462,8 +588,12 @@ fn handle_inner(app: &AppHandle, req: &mut Request, path: &str, q: &str, ip: IpA
         }
         (Method::Get, "abholen") => {
             seen(app, ip, q);
+            if not_for(q) {
+                return Response::from_string("senden").with_header(header("Content-Type", "text/plain; charset=utf-8"));
+            }
             fetch_list(app, tok)
         }
+        (Method::Get, "text") if not_for(q) => Response::from_string(""),
         (Method::Get, "text") => fetch_text(app),
         // Health-Export (health.rs): die App schickt Werte aus Apple Health, GET liefert die Uebersicht
         (Method::Get, "health") => match crate::health::dir(app) {
@@ -648,10 +778,20 @@ pub fn notify(app: &AppHandle, title: &str, body: &str) {
     });
 }
 
+/// Bereitgelegtes ist fuers Haupt-iPhone: das Dock-iPhone (App immer offen) wuerde es sonst sofort wegholen.
+/// Gibt es nur das Dock-iPhone, holt es selbst.
+fn not_for(q: &str) -> bool {
+    let id = query(q, "id").map(url_decode).unwrap_or_default();
+    let l = LIVE.lock().unwrap();
+    !id.is_empty()
+        && l.phones.iter().any(|k| k.phone.id == id && k.phone.dock())
+        && l.phones.iter().any(|k| !k.phone.dock())
+}
+
 /// Dateien fuers iPhone bereitlegen (Ablage, Explorer, loopback `/iphone`)
 pub fn offer(app: &AppHandle, paths: Vec<String>) -> Result<(), String> {
     load_phone(app);
-    if LIVE.lock().unwrap().phone.is_none() {
+    if LIVE.lock().unwrap().phones.is_empty() {
         return Err("Kein iPhone gekoppelt (Einstellungen › iPhone › Kurzbefehl).".into());
     }
     let files: Vec<Out> = paths
@@ -690,6 +830,13 @@ fn offer_text(app: &AppHandle, text: String) {
 pub fn action(app: &AppHandle, id: &str, action: &str) {
     match (id, action) {
         (CALL_ID, _) => crate::ancs::call_action(app, action),
+        (CARD_ID, "screen") => {
+            if let Err(e) = crate::iphone_screen::open(app) {
+                let mut a = share::act(crate::iphone_screen::ACT_ID, "iPhone-Bildschirm".into(), e);
+                a.ttl = Some(10);
+                activities::upsert(app, a);
+            }
+        }
         (CARD_ID, "clip") => match arboard::Clipboard::new().and_then(|mut c| c.get_text()) {
             Ok(t) if !t.trim().is_empty() => offer_text(app, t),
             _ => {
@@ -870,36 +1017,62 @@ fn arp_ok(ip: Ipv4Addr) -> bool {
     unsafe { ResolveIpNetEntry2(&mut row, None) }.is_ok()
 }
 
-/// Alle 20 s nachsehen, ob das iPhone noch im WLAN ist; Karte nachfuehren
+/// Alle 20 s je iPhone nachsehen, ob es noch da ist (WLAN per ARP, Kabel ueber usb.rs); Karte nachfuehren
 pub fn spawn(app: AppHandle) {
+    crate::usb::spawn();
     std::thread::spawn(move || {
         load_phone(&app);
+        let mut cables = 0;
         loop {
             std::thread::sleep(PROBE_EVERY);
-            let ip = {
+            if !share::enabled() {
+                card(&app);
+                continue;
+            }
+            // Kabel an/ab: Einstellungen (Knopf „Bildschirm öffnen“) nachziehen
+            let now = crate::usb::attached().len();
+            if now != cables {
+                cables = now;
+                share::status_event(&app);
+            }
+            let linked = crate::usb::linked();
+            // (Index, Kabel-Leitung steht | WLAN-Adresse) fuer alle, die sich nicht gerade selbst gemeldet haben
+            let todo: Vec<(usize, Option<bool>, Option<Ipv4Addr>)> = {
                 let l = LIVE.lock().unwrap();
-                let fresh = l.seen.is_some_and(|s| s.elapsed() < PROBE_EVERY);
-                l.phone.as_ref().filter(|_| share::enabled() && !fresh).and_then(|p| p.ip.parse::<Ipv4Addr>().ok())
+                l.phones
+                    .iter()
+                    .enumerate()
+                    .filter(|(_, k)| !k.seen.is_some_and(|s| s.elapsed() < PROBE_EVERY))
+                    .map(|(i, k)| {
+                        let p = &k.phone;
+                        if p.ip == VIA_USB {
+                            (i, Some(!p.udid.is_empty() && linked.contains(&p.udid)), None)
+                        } else {
+                            (i, None, p.ip.parse::<Ipv4Addr>().ok().filter(|a| !a.is_loopback()))
+                        }
+                    })
+                    .collect()
             };
-            if let Some(ip) = ip.filter(|i| !i.is_loopback()) {
-                let ok = arp_ok(ip);
+            for (i, cable, ip) in todo {
+                let Some(ok) = cable.or_else(|| ip.map(arp_ok)) else { continue };
                 let (arrived, left) = {
                     let mut l = LIVE.lock().unwrap();
-                    let was = l.present;
+                    let Some(k) = l.phones.get_mut(i) else { continue };
+                    let was = k.present;
                     if ok {
-                        l.present = true;
-                        l.misses = 0;
-                        l.seen = Some(Instant::now());
+                        k.present = true;
+                        k.misses = 0;
+                        k.seen = Some(Instant::now());
                     } else {
-                        l.misses += 1;
-                        if l.misses >= MISSES_UNTIL_GONE {
-                            l.present = false;
+                        k.misses += 1;
+                        if k.misses >= MISSES_UNTIL_GONE {
+                            k.present = false;
                         }
                     }
-                    (!was && l.present, was && !l.present)
+                    (!was && k.present, was && !k.present)
                 };
                 if arrived {
-                    hello_pop(&app);
+                    hello_pop(&app, i);
                 }
                 if arrived || left {
                     share::status_event(&app);
@@ -914,15 +1087,24 @@ pub fn spawn(app: AppHandle) {
 
 /// fuer share::status (Einstellungen › iPhone)
 pub fn status_json(app: &AppHandle) -> Value {
+    let cable = crate::usb::attached();
     let l = LIVE.lock().unwrap();
-    match &l.phone {
-        Some(p) => json!({
-            "name": p.name,
-            "present": l.present,
-            "battery": l.battery.filter(|(_, at)| at.elapsed() < BATTERY_FOR).map(|b| b.0),
-            "seen": l.seen.map(ago),
+    let phones: Vec<Value> = l
+        .phones
+        .iter()
+        .map(|k| json!({ "name": k.phone.name, "dock": k.phone.dock(), "where": where_now(k), "present": k.present, "battery": battery_of(k) }))
+        .collect();
+    match l.main() {
+        Some(k) => json!({
+            "name": k.phone.name,
+            "present": k.present,
+            "battery": battery_of(k),
+            "seen": k.seen.map(ago),
             "ntfy": ntfy_topic(app),
             "sendto": sendto_on(),
+            "phones": phones,
+            "cable": cable.len(),
+            "screen": crate::iphone_screen::status(app),
         }),
         None => Value::Null,
     }
@@ -977,8 +1159,10 @@ pub fn iphone_setup(app: AppHandle) -> Result<Value, String> {
 pub fn iphone_unpair(app: AppHandle) {
     *TOKEN.lock().unwrap() = new_token(&app);
     *LIVE.lock().unwrap() = Live::default();
-    if let Some(f) = data_file(&app, "iphone.json") {
-        let _ = std::fs::remove_file(f);
+    for n in ["iphone.json", "iphones.json"] {
+        if let Some(f) = data_file(&app, n) {
+            let _ = std::fs::remove_file(f);
+        }
     }
     activities::remove(&app, CARD_ID);
     share::status_event(&app);
@@ -1017,6 +1201,42 @@ mod tests {
         assert!(p.contains("http://192.168.2.5:53317/k/abc") && p.contains("http://PC.local:53317/k/abc") && p.contains("notch-123"));
         // ohne Rechnername und ohne Mitteilung bleibt nichts Ungefuelltes stehen
         assert!(!render_page("http://1.2.3.4:53317/k/x", "", "N", "", "").contains("{{"));
+    }
+
+    fn rep(id: &str, name: &str, ip: &str, role: &str) -> Report {
+        Report { id: id.into(), name: name.into(), ip: ip.into(), role: role.into(), udid: String::new() }
+    }
+
+    #[test]
+    fn mehrere_iphones() {
+        let mut ps: Vec<Known> = Vec::new();
+        // Kurzbefehl (ohne Kennung) legt an, die App uebernimmt den Eintrag ueber den Namen
+        assert_eq!(apply(&mut ps, rep("", "iPhone Nojo", "192.168.2.20", "")).0, 0);
+        let (i, arrived, changed) = apply(&mut ps, rep("A", "iPhone Nojo", "192.168.2.20", "haupt"));
+        assert_eq!((i, arrived, changed), (0, false, true));
+        assert_eq!(ps[0].phone.id, "A");
+        // zweites iPhone mit gleichem Namen, aber eigener Kennung: eigener Eintrag
+        let (i, arrived, _) = apply(&mut ps, rep("B", "iPhone Nojo", VIA_USB, "dock"));
+        assert_eq!((i, arrived), (1, true));
+        assert!(ps[1].phone.dock() && !ps[0].phone.dock());
+        // Kurzbefehl des Haupt-iPhones (ohne Kennung) landet nicht beim Dock-iPhone
+        assert_eq!(find(&ps, &rep("", "", "192.168.2.20", "")), Some(0));
+        // ohne Rolle bleibt die gemerkte, „haupt“ setzt zurueck
+        apply(&mut ps, rep("B", "", VIA_USB, ""));
+        assert!(ps[1].phone.dock() && ps[1].phone.name == "iPhone Nojo");
+        apply(&mut ps, rep("B", "", VIA_USB, "haupt"));
+        assert!(!ps[1].phone.dock());
+        // ueber das Kabel wird nie per Adresse zugeordnet (alle kommen von 127.0.0.1)
+        assert_eq!(find(&ps, &rep("", "", VIA_USB, "")), None);
+    }
+
+    #[test]
+    fn haupt_iphone() {
+        let k = |role: &str, name: &str| Known { phone: Phone { name: name.into(), role: role.into(), ..Default::default() }, ..Default::default() };
+        let l = Live { phones: vec![k("dock", "Dock"), k("", "Haupt")], ..Default::default() };
+        assert_eq!(l.main().unwrap().phone.name, "Haupt");
+        let l = Live { phones: vec![k("dock", "Dock")], ..Default::default() };
+        assert_eq!(l.main().unwrap().phone.name, "Dock");
     }
 
     #[test]

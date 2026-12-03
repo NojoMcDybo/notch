@@ -47,8 +47,11 @@ targets:
           - fetch
         BGTaskSchedulerPermittedIdentifiers:
           - de.nojo.notch.phone.refresh
+        # Querformat fuer das Dock-iPhone unter dem Monitor
         UISupportedInterfaceOrientations:
           - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
         # Der PC spricht im Heim-WLAN HTTP (Port 53317) und HTTPS mit eigenem Zertifikat (Kamera, Port 53443)
         NSAppTransportSecurity:
           NSAllowsArbitraryLoads: true

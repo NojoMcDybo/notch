@@ -917,7 +917,14 @@ function renderSport() {
 // ---------- iPhone (share.rs) ----------
 
 type ShareDev = { fp: string; alias: string; model: string; kind: string; recent: boolean };
-type SharePhone = { name: string; present: boolean; battery: number | null; seen: string | null; ntfy: string | null; sendto: boolean };
+type SharePhone = {
+  name: string; present: boolean; battery: number | null; seen: string | null; ntfy: string | null; sendto: boolean;
+  /** alle gekoppelten iPhones (iphone.rs), Haupt-iPhone und Dock */
+  phones?: { name: string; dock: boolean; where: string; present: boolean; battery: number | null }[];
+  /** iPhones am Kabel (usb.rs) */
+  cable?: number;
+  screen?: { tool: string | null; open: boolean };
+};
 type ShareState = { on: boolean; running: boolean; error: string; ip: string; port: number; alias: string; folder: string; devices: ShareDev[]; phone: SharePhone | null; ancs?: { on: boolean; state: string; device: string; supported: boolean }; cam?: { supported: boolean; on?: boolean; installed?: boolean; running?: boolean; url?: string; streaming?: boolean; fps?: number; error?: string } };
 let share: ShareState | null = null;
 
@@ -1006,10 +1013,13 @@ function renderShare() {
   const phLine = el("div", "devs");
   if (!ph) phLine.append(el("small", "faint", "Noch kein iPhone gekoppelt"));
   else {
-    const where = ph.present ? "im WLAN" : `nicht im WLAN${ph.seen ? ` · zuletzt ${ph.seen}` : ""}`;
-    const p = el("span", "dev", [ph.name, where, ph.battery != null ? `${ph.battery} %` : ""].filter(Boolean).join(" · "));
-    p.classList.toggle("on", ph.present);
-    phLine.append(p);
+    // je iPhone eine Zeile; die Rolle (Haupt-iPhone/Dock) stellt man in der App ein
+    const list = ph.phones?.length ? ph.phones : [{ name: ph.name, dock: false, where: ph.present ? "im WLAN" : `nicht verbunden${ph.seen ? ` · zuletzt ${ph.seen}` : ""}`, present: ph.present, battery: ph.battery }];
+    for (const d of list) {
+      const p = el("span", "dev", [d.name, d.dock ? "Dock" : "", d.where, d.battery != null ? `${d.battery} %` : ""].filter(Boolean).join(" · "));
+      p.classList.toggle("on", d.present);
+      phLine.append(p);
+    }
   }
   const ksBox = el("div", "qr-box");
   const ksRow = el("div", "input-row");
@@ -1057,6 +1067,25 @@ function renderShare() {
     finder.append(el("span", "", "Finder: Fürs iPhone bereitlegen"));
     finder.querySelector("span")!.append(el("small", "", "Rechtsklick auf eine Datei › Dienste › Fürs iPhone bereitlegen (Notch)"));
     ksOpts.push(...(navigator.userAgent.includes("Mac") ? [push, finder] : [push, sendto]));
+  }
+  // iPhone-Bildschirm am PC (iphone_screen.rs): Bild und Maus per Kabel, braucht pymobiledevice3 (selbst installiert)
+  if (ph) {
+    const scr = el("div", "field");
+    scr.append("iPhone-Bildschirm am PC");
+    const scrRow = el("div", "input-row");
+    const tool = el("input", "text-input") as HTMLInputElement;
+    tool.type = "text";
+    tool.value = s.share.pmd3;
+    tool.placeholder = ph.screen?.tool ?? "Pfad zu pymobiledevice3.exe";
+    tool.title = "pymobiledevice3 (GPL-3.0, separat installieren, z. B. in eine venv). Leer = im PATH suchen.";
+    tool.addEventListener("change", () => { s.share.pmd3 = tool.value.trim(); commit(); });
+    const open = el("button", "button secondary", ph.screen?.open ? "Fenster zeigen" : "Bildschirm öffnen");
+    open.disabled = !ph.cable;
+    open.title = ph.cable ? "" : "Kein iPhone am Kabel";
+    open.addEventListener("click", () => invoke("iphone_screen_open").catch((e) => ksBox.replaceChildren(el("small", "error", String(e)))));
+    scrRow.append(tool, open);
+    scr.append(scrRow, el("small", "faint", "Per Kabel, iOS 27 oder neuer, Entwicklermodus am iPhone. Beim Start bindet es Apples Entwickler-Abbild ein (Gerätekennungen gehen dafür an Apple). Mit der Maus tippen und wischen."));
+    ksOpts.push(scr);
   }
   // Anrufe und Nachrichten per Bluetooth (ancs.rs): PC wie eine Uhr am iPhone koppeln, nur Windows
   if (share?.ancs?.supported) {
