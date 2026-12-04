@@ -88,6 +88,14 @@ jobs:
             -authenticationKeyPath "$KEY" \
             -authenticationKeyID "$ASC_KEY_ID" \
             -authenticationKeyIssuerID "$ASC_ISSUER_ID"
+      - name: Export-Protokoll (bei Fehler)
+        if: failure()
+        # nur Fehler- und Statuszeilen, ohne Authorization-Header (JWT)
+        run: |
+          for f in "$TMPDIR"/*.xcdistributionlogs/*.log; do
+            echo "== $f"
+            grep -iE 'error|status|fail|forbidden|unauthor|agreement|http' "$f" | grep -viE 'authorization|bearer|eyJ' | tail -60
+          done
       - name: Schluessel loeschen
         if: always()
         run: rm -f "$RUNNER_TEMP"/AuthKey_*.p8
