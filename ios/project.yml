@@ -36,6 +36,8 @@ targets:
       path: Info.plist
       properties:
         CFBundleDisplayName: Notch
+        # nur HTTPS/TLS des Systems: keine Exportkontroll-Frage bei jedem TestFlight-Build
+        ITSAppUsesNonExemptEncryption: false
         NSHealthShareUsageDescription: Notch liest deine Gesundheitsdaten (Schritte, Schlaf, Puls, Essen …) und schickt sie an deinen PC. Es wird nichts in Health geschrieben.
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)

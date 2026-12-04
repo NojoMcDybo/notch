@@ -1,0 +1,90 @@
+# iPhone-Begleiter (ios/) signiert bauen und zu TestFlight hochladen. Start von Hand (Actions › TestFlight › Run workflow).
+# Braucht die Secrets ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY_P8 (App-Store-Connect-API-Schluessel, Rolle Admin wegen der
+# Cloud-Signatur) und APPLE_TEAM_ID. Die App "Notch" mit der Bundle-ID de.nojo.notch.phone muss in App Store Connect
+# angelegt sein. Signiert wird beim Export mit Apples Cloud-Zertifikat: kein Zertifikat im Repo und keins im Schluesselbund.
+name: TestFlight
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: testflight
+  cancel-in-progress: false
+jobs:
+  upload:
+    runs-on: macos-15
+    defaults:
+      run:
+        working-directory: ios
+    env:
+      ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+      ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+      ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+      TEAM: ${{ secrets.APPLE_TEAM_ID }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Secrets vorhanden?
+        run: |
+          for v in ASC_KEY_ID ASC_ISSUER_ID ASC_KEY_P8 TEAM; do
+            [ -n "${!v}" ] || { echo "::error::Secret fehlt: $v (Settings › Secrets › Actions)"; exit 1; }
+          done
+      - name: Xcode 26 waehlen
+        # App Store Connect nimmt seit April 2026 nur Builds mit dem iOS-26-SDK an; das Runner-Standard-Xcode ist aelter
+        run: |
+          XC=$(ls -d /Applications/Xcode_26*.app 2>/dev/null | sort -V | tail -1)
+          [ -n "$XC" ] || { echo "::error::Kein Xcode 26 auf dem Runner"; ls -d /Applications/Xcode*; exit 1; }
+          sudo xcode-select -s "$XC"
+          xcodebuild -version
+      - name: API-Schluessel ablegen
+        run: |
+          KEY="$RUNNER_TEMP/AuthKey_$ASC_KEY_ID.p8"
+          printf '%s\n' "$ASC_KEY_P8" > "$KEY"
+          chmod 600 "$KEY"
+          echo "KEY=$KEY" >> "$GITHUB_ENV"
+      - name: XcodeGen
+        run: brew install xcodegen
+      - name: Projekt erzeugen
+        run: xcodegen generate
+      - name: Archiv bauen
+        # ohne Signatur bauen und mit den Berechtigungen ad hoc signieren (wie iphone.yml); die echte Signatur kommt beim Export
+        run: |
+          xcodebuild archive \
+            MARKETING_VERSION="0.2.$GITHUB_RUN_NUMBER" \
+            CURRENT_PROJECT_VERSION="$GITHUB_RUN_NUMBER" \
+            DEVELOPMENT_TEAM="$TEAM" \
+            -project Notch.xcodeproj \
+            -scheme Notch \
+            -configuration Release \
+            -destination 'generic/platform=iOS' \
+            -archivePath "$RUNNER_TEMP/Notch.xcarchive" \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY=""
+          APP="$RUNNER_TEMP/Notch.xcarchive/Products/Applications/Notch.app"
+          codesign --force --sign - "$APP/PlugIns/NotchWidget.appex"
+          codesign --force --sign - --entitlements NotchBroadcast.entitlements "$APP/PlugIns/NotchBroadcast.appex"
+          codesign --force --sign - --entitlements NotchShare.entitlements "$APP/PlugIns/NotchShare.appex"
+          codesign --force --sign - --entitlements Notch.entitlements "$APP"
+      - name: Signieren und hochladen
+        run: |
+          cat > "$RUNNER_TEMP/export.plist" <<EOF
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0"><dict>
+            <key>method</key><string>app-store-connect</string>
+            <key>destination</key><string>upload</string>
+            <key>teamID</key><string>$TEAM</string>
+            <key>signingStyle</key><string>automatic</string>
+            <key>uploadSymbols</key><true/>
+            <key>manageAppVersionAndBuildNumber</key><false/>
+          </dict></plist>
+          EOF
+          xcodebuild -exportArchive \
+            -archivePath "$RUNNER_TEMP/Notch.xcarchive" \
+            -exportOptionsPlist "$RUNNER_TEMP/export.plist" \
+            -exportPath "$RUNNER_TEMP/export" \
+            -allowProvisioningUpdates \
+            -authenticationKeyPath "$KEY" \
+            -authenticationKeyID "$ASC_KEY_ID" \
+            -authenticationKeyIssuerID "$ASC_ISSUER_ID"
+      - name: Schluessel loeschen
+        if: always()
+        run: rm -f "$RUNNER_TEMP"/AuthKey_*.p8
