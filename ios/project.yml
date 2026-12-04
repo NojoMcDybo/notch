@@ -39,6 +39,8 @@ targets:
         # nur HTTPS/TLS des Systems: keine Exportkontroll-Frage bei jedem TestFlight-Build
         ITSAppUsesNonExemptEncryption: false
         NSHealthShareUsageDescription: Notch liest deine Gesundheitsdaten (Schritte, Schlaf, Puls, Essen …) und schickt sie an deinen PC. Es wird nichts in Health geschrieben.
+        # Pflicht wegen der HealthKit-Berechtigung, auch wenn nie geschrieben wird (sonst lehnt der Upload ab)
+        NSHealthUpdateUsageDescription: Notch schreibt keine Daten in Health. Die App liest nur und schickt die Werte an deinen PC.
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         UILaunchScreen: {}
@@ -52,6 +54,7 @@ targets:
         # Querformat fuer das Dock-iPhone unter dem Monitor
         UISupportedInterfaceOrientations:
           - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationPortraitUpsideDown
           - UIInterfaceOrientationLandscapeLeft
           - UIInterfaceOrientationLandscapeRight
         # Der PC spricht im Heim-WLAN HTTP (Port 53317) und HTTPS mit eigenem Zertifikat (Kamera, Port 53443)
