@@ -1,9 +1,12 @@
-# iPhone-Begleiter (ios/) signiert bauen und zu TestFlight hochladen. Start von Hand (Actions › TestFlight › Run workflow).
+# iPhone-Begleiter (ios/) signiert bauen und zu TestFlight hochladen. Start: Tag testflight-<irgendwas> pushen (geht von
+# jedem Zweig) oder von Hand (Actions › TestFlight › Run workflow, erst wenn die Datei auf master liegt).
 # Braucht die Secrets ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY_P8 (App-Store-Connect-API-Schluessel, Rolle Admin wegen der
 # Cloud-Signatur) und APPLE_TEAM_ID. Die App "Notch" mit der Bundle-ID de.nojo.notch.phone muss in App Store Connect
 # angelegt sein. Signiert wird beim Export mit Apples Cloud-Zertifikat: kein Zertifikat im Repo und keins im Schluesselbund.
 name: TestFlight
 on:
+  push:
+    tags: ['testflight-*']
   workflow_dispatch:
 permissions:
   contents: read
