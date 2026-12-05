@@ -4,10 +4,13 @@ import UniformTypeIdentifiers
 
 @main
 struct NotchApp: App {
-    @StateObject private var notch = NotchModel()
+    @StateObject private var notch = NotchModel.shared
     @Environment(\.scenePhase) private var phase
 
-    init() { NtfyBackground.register() }
+    init() {
+        NtfyBackground.register()
+        HealthSync.shared.observe(NotchModel.shared)
+    }
 
     var body: some Scene {
         WindowGroup {

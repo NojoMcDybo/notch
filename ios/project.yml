@@ -32,6 +32,8 @@ targets:
         com.apple.security.application-groups:
           - group.de.nojo.notch
         com.apple.developer.healthkit: true
+        # Live-Abgleich: Health weckt die App bei neuen Werten
+        com.apple.developer.healthkit.background-delivery: true
     info:
       path: Info.plist
       properties:

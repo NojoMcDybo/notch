@@ -34,6 +34,8 @@ struct HistoryItem: Codable, Identifiable {
 
 @MainActor
 final class NotchModel: ObservableObject {
+    /// eine Instanz, damit auch der Health-Abgleich im Hintergrund (ohne Oberflaeche) senden kann
+    static let shared = NotchModel()
     @Published private(set) var link: Pairing?
     @Published private(set) var online = false
     /// laufende Arbeit, z. B. „Sende 2 von 3 …“

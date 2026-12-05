@@ -286,6 +286,43 @@ struct HealthSource: Identifiable { let id: String; let sources: [String] }
         }
     }
 
+    // MARK: Live
+
+    private var observing = false
+    private var liveTask: Task<Void, Never>?
+
+    /// Live-Abgleich: Health meldet neue Werte und weckt dafuer auch die geschlossene App (Hintergrundzustellung).
+    /// Muss bei jedem Start laufen, auch beim Wecken im Hintergrund, darum aus NotchApp.init.
+    func observe(_ n: NotchModel) {
+        guard !observing, asked, Self.available, Self.entitled else { return }
+        observing = true
+        for (_, type) in sampleTypes {
+            let q = HKObserverQuery(sampleType: type, predicate: nil) { _, done, error in
+                guard error == nil else { done(); return }
+                Task { @MainActor in
+                    await HealthSync.shared.live(n)
+                    done()   // erst nach dem Senden, sonst friert iOS die App vorher ein
+                }
+            }
+            store.execute(q)
+            // iOS begrenzt je Wertart selbst (Schritte z. B. hoechstens stuendlich)
+            store.enableBackgroundDelivery(for: type, frequency: .immediate) { _, _ in }
+        }
+    }
+
+    private func live(_ n: NotchModel) async {
+        guard UserDefaults.standard.object(forKey: "health.auto") as? Bool ?? true else { return }
+        // viele Wertarten melden sich fast gleichzeitig: kurz sammeln, dann ein gemeinsamer Abgleich
+        if liveTask == nil {
+            liveTask = Task {
+                try? await Task.sleep(nanoseconds: 2_000_000_000)
+                await sync(n)
+                liveTask = nil
+            }
+        }
+        await liveTask?.value
+    }
+
     /// Alles neu senden (der PC ignoriert, was er schon hat)
     func reset() {
         let d = UserDefaults.standard
@@ -332,11 +369,11 @@ struct HealthView: View {
                             .font(.callout)
                     }
                 } else if !h.asked {
-                    Button { Task { await h.connect() } } label: { Label("Mit Health verbinden", systemImage: "heart.text.square") }
+                    Button { Task { await h.connect(); h.observe(n) } } label: { Label("Mit Health verbinden", systemImage: "heart.text.square") }
                 } else {
                     Button { Task { await h.sync(n) } } label: { Label("Jetzt abgleichen", systemImage: "arrow.triangle.2.circlepath") }
                         .disabled(h.running)
-                    Toggle("Beim Öffnen automatisch", isOn: $auto)
+                    Toggle("Automatisch (live)", isOn: $auto)
                 }
             } header: {
                 Text("Apple Health → PC")
@@ -345,7 +382,7 @@ struct HealthView: View {
                     if h.running { ProgressView() }
                     if !h.status.isEmpty { Text(h.status) }
                     if let l = h.last { Text("Zuletzt: " + l.formatted(date: .abbreviated, time: .shortened)) }
-                    Text("Die letzten 180 Tage beim ersten Mal, danach nur Neues. Am PC unter Dokumente › Notch › Health. Geschrieben wird nie etwas in Health.")
+                    Text("Die letzten 180 Tage beim ersten Mal, danach nur Neues. Automatisch: Neue Werte gehen von selbst an den PC, auch bei geschlossener App (iOS bündelt manche Wertarten stündlich). Am PC unter Dokumente › Notch › Health. Geschrieben wird nie etwas in Health.")
                 }
             }
             if !h.sources.isEmpty {
