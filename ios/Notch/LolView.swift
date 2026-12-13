@@ -3,7 +3,7 @@ import SwiftUI
 // League am iPhone: Spiel annehmen, bannen, picken. Zustand und Befehle laufen ueber den PC (lol_phone.rs),
 // Namen und Bilder der Champions kommen von Riots Data Dragon. Aussehen angelehnt an den Client (Gold auf Dunkelblau).
 
-private enum Hex {
+enum Hex {
     static let bg = Color(red: 0.004, green: 0.039, blue: 0.075)
     static let panel = Color(red: 0.035, green: 0.078, blue: 0.157)
     static let gold = Color(red: 0.784, green: 0.667, blue: 0.431)
@@ -43,6 +43,8 @@ struct LolState: Decodable {
     struct Champ: Identifiable { let id: Int; let name: String; let file: String }
     @Published private(set) var byID: [Int: Champ] = [:]
     private var version = ""
+    /// de_DE fuer die Menue-Ansicht, en_US fuer den Standby (dort alles englisch)
+    var locale = "de_DE"
 
     func load() async {
         guard byID.isEmpty else { return }
@@ -51,10 +53,15 @@ struct LolState: Decodable {
         do {
             let vs = try JSONDecoder().decode([String].self, from: try await URLSession.shared.data(from: URL(string: "https://ddragon.leagueoflegends.com/api/versions.json")!).0)
             guard let v = vs.first else { return }
-            let doc = try JSONDecoder().decode(Doc.self, from: try await URLSession.shared.data(from: URL(string: "https://ddragon.leagueoflegends.com/cdn/\(v)/data/de_DE/champion.json")!).0)
+            let doc = try JSONDecoder().decode(Doc.self, from: try await URLSession.shared.data(from: URL(string: "https://ddragon.leagueoflegends.com/cdn/\(v)/data/\(locale)/champion.json")!).0)
             version = v
             byID = Dictionary(uniqueKeysWithValues: doc.data.values.compactMap { i in Int(i.key).map { ($0, Champ(id: $0, name: i.name, file: i.image.full)) } })
         } catch {}
+    }
+
+    /// grosses Bild fuer Ring und Hintergrund (Data Dragon „centered“)
+    func splash(_ id: Int) -> URL? {
+        byID[id].flatMap { URL(string: "https://ddragon.leagueoflegends.com/cdn/img/champion/centered/\($0.file.replacingOccurrences(of: ".png", with: ""))_0.jpg") }
     }
 
     func icon(_ id: Int) -> URL? {

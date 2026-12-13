@@ -399,11 +399,6 @@ struct HealthView: View {
                     Text("Je Wertart die Quellen. Fehlt hier etwas, das die Zepp-App zeigt, legt Zepp es nicht in Health ab.")
                 }
             }
-            if h.asked {
-                Section {
-                    Button("Alles neu senden", role: .destructive) { h.reset() }
-                }
-            }
         }
         .navigationTitle("Health-Export")
         .task { await h.loadSources() }

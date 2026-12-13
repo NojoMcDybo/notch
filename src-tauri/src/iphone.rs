@@ -631,6 +631,30 @@ fn handle_inner(app: &AppHandle, req: &mut Request, path: &str, q: &str, ip: IpA
                 Err(e) => plain(400, &e),
             }
         }
+        // Standby am iPhone (quer am Ladekabel): alles fuer die Seiten in einer Abfrage, die App fragt alle 2 s
+        (Method::Get, "standby") => json_resp(json!({
+            "media": crate::media::last(),
+            "activities": crate::activities::list(),
+            "lol": crate::lol_phone::state()["phase"],
+        })),
+        // Cover des laufenden Stuecks als Bild (im Speicher liegt es als data:-URL)
+        (Method::Get, "standby/cover") => {
+            let c = crate::media::last_cover().unwrap_or_default();
+            match c.strip_prefix("data:").and_then(|r| r.split_once(";base64,")) {
+                Some((ct, b64)) => match base64::Engine::decode(&base64::engine::general_purpose::STANDARD, b64) {
+                    Ok(bytes) => Response::from_data(bytes).with_header(header("Content-Type", ct)),
+                    Err(_) => plain(404, "kein Cover"),
+                },
+                None => plain(404, "kein Cover"),
+            }
+        }
+        // Musik steuern: toggle | play | pause | next | prev
+        (Method::Post, s) if s.starts_with("media/") => {
+            match tauri::async_runtime::block_on(crate::media::media_control(s[6..].to_string())) {
+                Ok(()) => json_resp(json!({ "ok": true })),
+                Err(e) => plain(400, &e),
+            }
+        }
         // Automation „Wenn ich eine Nachricht bekomme“: ?von=Absender, Text im Body (Ersatz, wenn Bluetooth nicht geht)
         (Method::Post, "nachricht") => {
             seen(app, ip, q);

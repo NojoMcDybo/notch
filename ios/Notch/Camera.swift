@@ -52,6 +52,8 @@ final class CameraStreamer: NSObject, ObservableObject, AVCaptureVideoDataOutput
     /// Zoom aus der Notch gleitet (ramp), am iPhone folgt er direkt dem Finger
     @Published var zoom = 1.0 { didSet { adjust(ramp: applyingRemote); syncOut() } }
     @Published var torch = false { didSet { adjust(); syncOut() } }
+    /// Belichtungskorrektur in Blendenstufen (-2 … +2), nur am iPhone
+    @Published var exposure = 0.0 { didSet { adjust() } }
 
     private let capture = AVCaptureSession()
     private let queue = DispatchQueue(label: "notch.cam")
@@ -311,7 +313,7 @@ final class CameraStreamer: NSObject, ObservableObject, AVCaptureVideoDataOutput
 
     /// Auf `queue`. `ramp`: Zoom gleitet zum neuen Wert (aus der Notch), sonst sofort (Finger am iPhone)
     private func applyDevice(_ dev: AVCaptureDevice, ramp: Bool = false) {
-        let (rate, zoom, torch) = DispatchQueue.main.sync { (self.rate, self.zoom, self.torch) }
+        let (rate, zoom, torch, ev) = DispatchQueue.main.sync { (self.rate, self.zoom, self.torch, self.exposure) }
         guard (try? dev.lockForConfiguration()) != nil else { return }
         defer { dev.unlockForConfiguration() }
         let fits = { (f: AVCaptureDevice.Format) -> Bool in
@@ -326,6 +328,7 @@ final class CameraStreamer: NSObject, ObservableObject, AVCaptureVideoDataOutput
             dev.activeVideoMinFrameDuration = CMTime(value: 1, timescale: CMTimeScale(rate))
             dev.activeVideoMaxFrameDuration = CMTime(value: 1, timescale: CMTimeScale(rate))
         }
+        dev.setExposureTargetBias(Float(min(max(ev, Double(dev.minExposureTargetBias)), Double(dev.maxExposureTargetBias))), completionHandler: nil)
         let z = CGFloat(min(max(zoom, 1), min(Double(dev.activeFormat.videoMaxZoomFactor), 8)))
         if ramp {
             dev.ramp(toVideoZoomFactor: z, withRate: 6)
