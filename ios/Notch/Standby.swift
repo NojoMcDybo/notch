@@ -344,8 +344,8 @@ struct AnalogClock: View {
                 let r = min(size.width, size.height) / 2
                 let c = CGPoint(x: size.width / 2, y: size.height / 2)
                 func pt(_ deg: Double, _ len: CGFloat) -> CGPoint {
-                    let a = deg * .pi / 180
-                    return CGPoint(x: c.x + sin(a) * len, y: c.y - cos(a) * len)
+                    let a = CGFloat(deg * .pi / 180)
+                    return CGPoint(x: c.x + CGFloat(Darwin.sin(Double(a))) * len, y: c.y - CGFloat(Darwin.cos(Double(a))) * len)
                 }
                 for i in 0..<60 {
                     let big = i % 5 == 0
