@@ -1,0 +1,86 @@
+/* AirPods-Karte aus der Notch (airpods.ts) */
+
+.ap-goo { position: fixed; inset: 0; pointer-events: none; filter: url(#ap-goo); display: none; }
+.ap-goo.live { display: block; }
+.ap-goo.hidden, .ap-card.hidden { visibility: hidden; }
+.ap-goo i { position: absolute; background: #000; }
+/* Abdruck der Notch in der fluessigen Ebene: daran haengt der Tropfen */
+.ap-stub { left: var(--sx); top: var(--sy); width: var(--sw); height: var(--sh); border-radius: 0 0 14px 14px; }
+.ap-drop {
+  left: calc(var(--hx) - 45px); top: calc(var(--hy) - 11px); width: 90px; height: 22px; border-radius: 30px;
+  transition: left 0.55s var(--settle), top 0.55s var(--settle), width 0.45s var(--settle), height 0.45s var(--settle), border-radius 0.45s var(--settle);
+}
+.ap-goo.out .ap-drop {
+  left: var(--x); top: var(--y); width: 320px; height: 200px; border-radius: 36px;
+  transition: left 0.7s var(--spring), top 0.7s var(--spring), width 0.75s 0.1s var(--spring), height 0.65s 0.1s var(--spring), border-radius 0.6s var(--settle);
+}
+
+/*
+ * Masssystem: Randabstand P = 16, Knopfhoehe H = 40, Eckradius R = P + H/2 = 36, Breite 20 P = 320, Hoehe 3 P + 112 + H = 200.
+ * Knopf, Bildfeld und Schliessen-Knopf teilen sich die Mittelpunkte der Kartenecken.
+ * Textspalte: Zeilenmitten 36 / 56 / 88 / 108, gespiegelt um die Mitte des Bildfelds (72).
+ */
+.ap-card {
+  position: fixed; left: var(--x); top: var(--y); width: 320px; height: 200px; border-radius: 36px; background: #000;
+  display: none; opacity: 0; pointer-events: none; transform: scale(0.9) translateY(-10px); transform-origin: 50% 0;
+  transition: opacity 0.12s, transform 0.3s var(--settle), left 0.62s var(--settle), top 0.62s var(--settle);
+}
+.ap-card.live { display: block; }
+.ap-card.out {
+  opacity: 1; transform: none; pointer-events: auto;
+  /* erst wenn der Tropfen angekommen ist */
+  transition: opacity 0.22s 0.42s, transform 0.6s 0.36s var(--spring), left 0.62s var(--settle), top 0.62s var(--settle);
+}
+.ap-card > * { position: absolute; }
+
+.ap-tile { left: 16px; top: 16px; width: 112px; height: 112px; border-radius: 20px; background: #161618; }
+.ap-tile svg { width: 100%; height: 100%; }
+.ap-title, .ap-status, .ap-row { left: 144px; white-space: nowrap; }
+.ap-title, .ap-status { width: 160px; overflow: hidden; text-overflow: ellipsis; }
+.ap-title { top: 26px; width: 140px; font-size: 16px; line-height: 20px; }
+.ap-status { top: 48px; line-height: 16px; color: var(--fg2); }
+.ap-row { --p: 0px; display: grid; grid-template-columns: 24px 40px auto; column-gap: 8px; align-items: center; height: 16px; font-variant-numeric: tabular-nums; }
+.ap-r1 { top: 80px; }
+.ap-r2 { top: 100px; }
+.ap-pct { text-align: right; }
+.ap-dim { color: var(--fg2); }
+.ap-row i { position: relative; width: 22px; height: 11px; border: 1px solid #ffffff66; border-radius: 3px; }
+.ap-row i::before { content: ""; position: absolute; left: 1px; top: 1px; bottom: 1px; width: var(--p); max-width: 18px; border-radius: 1.5px; background: #30d158; transition: width 0.6s var(--settle); }
+.ap-row i::after { content: ""; position: absolute; right: -3px; top: 3px; width: 2px; height: 3px; background: #ffffff66; }
+.ap-row.low i::before { background: #ff453a; }
+
+/* Mitte bei (284, 36) = Mittelpunkt der rechten oberen Kartenecke */
+.ap-x { right: 22px; top: 22px; width: 28px; height: 28px; border-radius: 50%; background: #2c2c30; color: #c7c7cc; font-size: 15px; line-height: 1; text-align: center; cursor: pointer; transition: background 0.15s; }
+.ap-x:hover { background: #3a3a40; color: #fff; }
+
+.ap-act {
+  left: 16px; right: 16px; bottom: 16px; height: 40px; border-radius: 20px; overflow: hidden;
+  display: flex; align-items: center; justify-content: center; gap: 8px;
+  background: #0a84ff; font-weight: 600; cursor: pointer; transition: background 0.2s, filter 0.15s;
+}
+.ap-label { position: relative; display: flex; align-items: center; gap: 8px; }
+.ap-act:hover { filter: brightness(1.12); }
+.ap-act[data-s="busy"], .ap-act[data-s="release"] { background: #2c2c30; }
+.ap-act[data-s="busy"] { cursor: default; }
+.ap-act[data-s="done"] { background: #1f8f3f; }
+.ap-wave { position: absolute; border-radius: 50%; background: #fff; pointer-events: none; }
+.ap-spin { width: 13px; height: 13px; border-radius: 50%; border: 2px solid #ffffff44; border-top-color: #fff; animation: ap-spin 0.7s linear infinite; }
+@keyframes ap-spin { to { transform: rotate(360deg); } }
+
+/* Case geht auf, Stoepsel kommen heraus */
+.ap-lid, .ap-buds, .ap-float { transform-box: fill-box; }
+.ap-lid { transform-origin: 50% 100%; transform: scaleY(0.68); transition: transform 0.55s var(--spring); }
+.ap-inner { opacity: 0; transition: opacity 0.3s; }
+.ap-buds { transform: translateY(58px); transition: transform 0.7s var(--spring); }
+.ap-float { transform-origin: 50% 80%; }
+.ap-card.out .ap-lid { transform: translateY(-2px) scaleY(1.4); transition-delay: 0.62s; }
+.ap-card.out .ap-inner { opacity: 1; transition-delay: 0.7s; }
+.ap-card.out .ap-buds { transform: translateY(12px); transition-delay: 0.78s; }
+.ap-card.out .ap-float { animation: ap-float 4.5s 1.4s ease-in-out 3; }
+@keyframes ap-float { 50% { transform: translateY(-4px) rotate(1.5deg); } }
+.ap-led { fill: #30d158; }
+
+@media (prefers-reduced-motion: reduce) {
+  .ap-goo { display: none !important; }
+  .ap-card, .ap-card * { transition-duration: 0.01s !important; transition-delay: 0s !important; animation: none !important; }
+}

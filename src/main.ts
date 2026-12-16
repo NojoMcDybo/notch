@@ -17,6 +17,7 @@ import { iconNode, iconUrl, liquid, NOJO_ICONS, type IconName } from "./nojo/noj
 import { Deck, LAYOUT_CLS, normalizeCards, stableOrder, type CardsState } from "./cards";
 import { fillPomo, pomoChime, pomoPicker, pomoWhen, type PomoInfo } from "./pomodoro";
 import { camWhen, fillCam } from "./camcard";
+import { AirPodsCard, punch, type AirPods } from "./airpods";
 
 /** Zeile der iPhone-Kamera (cam.rs): eigene Karte mit Vorschau und Einstellungen (camcard.ts) */
 const CAM_ID = "notch:iphone:cam";
@@ -180,6 +181,29 @@ let dock: Dock = "top";
 /** zuletzt gemeldeter Zustand des Sprachassistenten (oder "nokey") */
 let voiceUi: VoiceState | "nokey" = "off";
 let voiceKey = "";
+
+// ---------- AirPods (airpods.ts) ----------
+
+/** kurze Bestaetigung in der kleinen Notch, nachdem die AirPods verbunden sind */
+const AIR_FLASH_MS = 3200;
+let airFlash: { until: number; text: string } = { until: 0, text: "" };
+const airpods = new AirPodsCard(q("#notch"), {
+  connect: () => invoke("airpods_connect"),
+  disconnect: () => invoke("airpods_release"),
+  changed: () => render(false),
+  connected: (d: AirPods) => {
+    const pct = Math.min(...[d.left, d.right].filter((n): n is number => n != null));
+    airFlash = { until: Date.now() + AIR_FLASH_MS, text: Number.isFinite(pct) ? `${d.name} · ${pct} %` : d.name };
+    render(false);
+    setTimeout(() => render(false), AIR_FLASH_MS + 30);
+  },
+});
+
+// Jeder Knopf der Notch antwortet auf den Druck (die Karte hat ihr eigenes); breite federn weniger
+document.addEventListener("pointerdown", (e) => {
+  const b = (e.target as Element).closest?.(".shape button");
+  if (b && e.button === 0) punch(b, (b as HTMLElement).offsetWidth > 80 ? 0.035 : 0.12);
+}, true);
 
 // ---------- Sprachassistent ----------
 
@@ -678,10 +702,11 @@ function wanted(): State {
 // ---------- Mitte der kleinen Notch: Ladering, Antwort-Animation, Spielstand ----------
 
 const mid = q(".c-mid");
-type MidKind = "" | "arm" | "lol" | "esports" | "sport";
+type MidKind = "" | "arm" | "airpods" | "lol" | "esports" | "sport";
 
 function midKind(): MidKind {
   if (arming()) return "arm";
+  if (Date.now() < airFlash.until && dock === "top") return "airpods"; // seitlich ist die Pille zu schmal
   if (lolFocus()) return "lol";
   if (esFocus()) return "esports";
   if (sportMid()) return "sport";
@@ -738,7 +763,7 @@ function armEl() {
 
 function midSig() {
   const k = midKind();
-  return k === "sport" ? "sport:" + sportMidSig() : k === "lol" ? "lol:" + lgSig(lolFocus()!.lol!) : k === "esports" ? "es:" + esSig(esFocus()!.esports!, false) : k === "arm" ? `arm:${armUntil}` : k;
+  return k === "sport" ? "sport:" + sportMidSig() : k === "lol" ? "lol:" + lgSig(lolFocus()!.lol!) : k === "esports" ? "es:" + esSig(esFocus()!.esports!, false) : k === "arm" ? `arm:${armUntil}` : k === "airpods" ? "airpods:" + airFlash.text : k;
 }
 
 /**
@@ -749,7 +774,7 @@ function fillMid(clockAtEdge = false, free = false) {
   const k = midKind();
   mid.dataset.kind = k;
   // morph: neue Minute oder neuer Stand aendern nur ihre Zahl, die Wappen bleiben stehen (kein Aufblinken)
-  morph(mid, k === "arm" ? [armEl()] : k === "lol" ? [lgMid(lolFocus()!.lol!, free && dock === "top")] : k === "esports" ? [esMid(esFocus()!.esports!, free && dock === "top")] : k === "sport" ? [midEl(sportMid()!, glowNews(), !clockAtEdge)] : []);
+  morph(mid, k === "arm" ? [armEl()] : k === "airpods" ? [el("span", "c-airpods", airFlash.text)] : k === "lol" ? [lgMid(lolFocus()!.lol!, free && dock === "top")] : k === "esports" ? [esMid(esFocus()!.esports!, free && dock === "top")] : k === "sport" ? [midEl(sportMid()!, glowNews(), !clockAtEdge)] : []);
 }
 
 // ---------- iPhone-Austausch (share.rs) ----------
@@ -1931,8 +1956,9 @@ function render(full = true) {
     : { x: dock === "left" ? 0 : innerWidth - s.w, y: (innerHeight - s.h) / 2, w: s.w, h: s.h, r: s.r };
   const fold = (side ? SIDE : SIZE)[state === "idle" ? "idle" : "compact"];
   const bub = bubble.place(voiceMode() === "bubble", (acting > 0 && voiceUi === "thinking" ? "acting" : voiceUi) as BubbleState, box, dock, e, side ? fold.w : fold.h);
+  const card = airpods.place(box, dock, !fullscreen && !(side && state === "expanded")); // seitlich passt beides nicht nebeneinander
   // Kreis: klickbar, aber kein Hover-Bereich (sonst klappt die Notch auf, wenn man ueber den Kreis faehrt)
-  invoke("set_hit_rect", { rect: passiveInFullscreen() ? { x: 0, y: 0, w: 0, h: 0 } : rect, bubble: bub });
+  invoke("set_hit_rect", { rect: passiveInFullscreen() ? { x: 0, y: 0, w: 0, h: 0 } : rect, bubble: bub, card });
   if (state === "expanded" && countdowns.size) tickCountdowns();
 }
 
@@ -2146,6 +2172,7 @@ async function main() {
   // Live-Sport: Spielstaende, neue Meldungen, Ballverlauf des angesehenen Spiels
   await listen<SportState>("sport", (e) => { sport = e.payload; render(); });
   await listen<SportNews>("sport-news", (e) => onSportNews(e.payload));
+  await listen<AirPods>("airpods", (e) => airpods.update(e.payload));
   await listen<{ key: string; reset: boolean; plays: SportPlay[] }>("sport-plays", (e) => {
     const p = e.payload;
     if (p.key === court.matchKey && court.el.isConnected) {

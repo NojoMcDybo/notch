@@ -652,8 +652,10 @@ impl IClassFactory_Impl for Factory_Impl {
     }
 }
 
+/// # Safety
+/// Wird nur von COM aufgerufen: `clsid` und `riid` zeigen auf gueltige GUIDs, `out` auf einen beschreibbaren Zeiger.
 #[no_mangle]
-pub extern "system" fn DllGetClassObject(clsid: *const GUID, riid: *const GUID, out: *mut *mut c_void) -> HRESULT {
+pub unsafe extern "system" fn DllGetClassObject(clsid: *const GUID, riid: *const GUID, out: *mut *mut c_void) -> HRESULT {
     if unsafe { *clsid } != CLSID_NOTCH_VCAM {
         return CLASS_E_CLASSNOTAVAILABLE;
     }

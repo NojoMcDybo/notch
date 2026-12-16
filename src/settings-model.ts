@@ -36,6 +36,8 @@ export type CompactSettings = {
   /** Vollbild-Programm vorn: hide = weg; peek = weg, Maus an die Kante holt sie kurz raus;
    *  show = bleibt sichtbar, aber durchklickbar (Klicks gehen ans Programm) */
   fullscreen: { mode: FullscreenMode };
+  /** Windows: Karte beim Oeffnen des AirPods-Case (airpods.rs) */
+  airpods: { card: boolean };
   /** Live-Sport (sport.rs): Wettbewerbe, Lieblingsteams, wann die Notch aufklappt */
   sport: SportSettings;
   /** eigene Kuerzel (shortcuts.rs, gamepad.rs): Tastatur fuer den Sprachassistenten, Controller-Kombinationen */
@@ -124,6 +126,7 @@ export const DEFAULTS: CompactSettings = {
   pulse: { boost: true, threshold: 140 },
   folio: { flash: true, flashSec: 2 },
   fullscreen: { mode: "hide" },
+  airpods: { card: true },
   sport: { on: true, leagues: ["bl1", "dfbteam"], teams: [], scope: "all", expand: "goals", center: true, pitch: true, fullscreen: true },
   share: { on: false, name: "", folder: "", trusted: [], pmd3: "" },
   voice: { engine: "openai", openaiModel: "mini", claudeModel: "haiku", wake: false },
@@ -168,6 +171,7 @@ export function normalize(raw: unknown): CompactSettings {
     folio: { flash: bool(f.flash, DEFAULTS.folio.flash), flashSec: num(f.flashSec, 0.5, 8, DEFAULTS.folio.flashSec) },
     fullscreen: { mode: FULLSCREEN_MODES.includes(fs.mode as FullscreenMode) ? (fs.mode as FullscreenMode) : DEFAULTS.fullscreen.mode },
     sport: sport(sp),
+    airpods: { card: bool(obj(r.airpods).card, true) },
     shortcuts: shortcuts(obj(r.shortcuts)),
     voice: {
       engine: vo.engine === "claude" ? "claude" : "openai",

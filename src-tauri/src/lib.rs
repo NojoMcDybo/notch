@@ -1,4 +1,9 @@
 mod activities;
+#[cfg(windows)]
+mod airpods;
+#[cfg(not(windows))]
+#[path = "airpods_stub.rs"]
+mod airpods;
 #[cfg_attr(target_os = "macos", path = "mac/audio.rs")]
 mod audio;
 #[cfg_attr(target_os = "macos", path = "mac/autostart.rs")]
@@ -78,16 +83,19 @@ struct Rect {
 static HIT: Mutex<Rect> = Mutex::new(Rect { x: 0.0, y: 0.0, w: 0.0, h: 0.0 });
 /// Kreis des Sprachassistenten: faengt Klicks, zaehlt aber nicht als Hover (oeffnet die Notch nicht)
 static BUBBLE: Mutex<Rect> = Mutex::new(Rect { x: 0.0, y: 0.0, w: 0.0, h: 0.0 });
+/// AirPods-Karte: wie der Kreis klickbar, ohne die Notch aufzuklappen
+static CARD: Mutex<Rect> = Mutex::new(Rect { x: 0.0, y: 0.0, w: 0.0, h: 0.0 });
 /// letzte sichtbare Form — im Vollbild meldet das Frontend eine leere; daran misst sich die Kante
 static LAST_HIT: Mutex<Rect> = Mutex::new(Rect { x: 0.0, y: 0.0, w: 0.0, h: 0.0 });
 
 #[tauri::command]
-fn set_hit_rect(rect: Rect, bubble: Option<Rect>) {
+fn set_hit_rect(rect: Rect, bubble: Option<Rect>, card: Option<Rect>) {
     if rect.w > 0.0 && rect.h > 0.0 {
         *LAST_HIT.lock().unwrap() = rect;
     }
     *HIT.lock().unwrap() = rect;
     *BUBBLE.lock().unwrap() = bubble.unwrap_or(Rect { x: 0.0, y: 0.0, w: 0.0, h: 0.0 });
+    *CARD.lock().unwrap() = card.unwrap_or(Rect { x: 0.0, y: 0.0, w: 0.0, h: 0.0 });
 }
 
 /// Einstellung "Im Vollbild: Am Rand einblenden" (compact.fullscreen.mode == "peek", Schema im Frontend)
@@ -508,7 +516,7 @@ fn spawn_pointer(w: WebviewWindow, hwnd: isize) {
                 None => false,
             };
             let inside = (!fs_prev || peek) && within(*HIT.lock().unwrap(), 6.0);
-            let on_bubble = within(*BUBBLE.lock().unwrap(), 2.0);
+            let on_bubble = within(*BUBBLE.lock().unwrap(), 2.0) || within(*CARD.lock().unwrap(), 2.0);
             if peek && fs_prev {
                 if inside || at_edge {
                     away_since = None;
@@ -695,7 +703,9 @@ pub fn run() {
             cam::cam_setup,
             cam::cam_sources,
             cam::cam_live,
-            cam::cam_config
+            cam::cam_config,
+            airpods::airpods_connect,
+            airpods::airpods_release
         ])
         .setup(|app| {
             shelf::load(app.handle());
@@ -765,6 +775,7 @@ pub fn run() {
             iphone::spawn(app.handle().clone());
             ancs::spawn(app.handle().clone());
             cam::spawn(app.handle().clone());
+            airpods::spawn(app.handle().clone());
             lol_phone::spawn(app.handle().clone());
             Ok(())
         })

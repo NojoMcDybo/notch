@@ -369,6 +369,10 @@ Einstellungen › Anzeige › Musik › **Notch reagiert auf Musik**: *Aus* (Sta
 - **Analyse** (`music_style.rs`, getestet mit künstlichen Signalen): FFT (2048) alle 512 Samples, 24 logarithmische Bänder 40 Hz–16 kHz mit automatischer Aussteuerung; Schläge aus dem pegelrelativen spektralen Fluss (Bass doppelt) mit adaptiver Schwelle und Mindeststärke; Tempo aus der Autokorrelation der erkannten Schläge über 8 s (Halbtempo-Korrektur). Die Schwellen sind Startwerte; das Einstellungsfenster zeigt live Anteile, BPM und Takt.
 - **Zeichnen** (`src/music-react.ts`): fensterfüllender Canvas hinter der Form, Kontur aus der echten Form (inkl. runder Ecken), `requestAnimationFrame` nur solange Daten kommen; bei „Bewegung reduzieren“ aus.
 
+## AirPods (Windows)
+
+Geht das Case deiner gekoppelten AirPods in der Nähe auf, tropft eine Karte mit Akkustand aus der Notch. **Verbinden** holt den Ton an den PC, **Trennen** gibt ihn frei; die Kopplung zum iPhone bleibt, neu koppeln ist nicht nötig. Einmalig vorher: AirPods in den Windows-Bluetooth-Einstellungen koppeln. Abschalten unter Einstellungen › App. Erkannt wird am Namen „AirPods“ und an der Signalstärke – fremde AirPods direkt daneben können die Karte ebenfalls auslösen. Fremder Code: [docs/drittcode.md](docs/drittcode.md).
+
 ## Updates
 
 Notch prüft 20 s nach dem Start und danach alle 6 h, ob es auf GitHub eine neue Version gibt (Tray oder Einstellungen › App › **Nach Updates suchen** prüft sofort). **Mit Windows starten** (Einstellungen › App) trägt die laufende `notch.exe` unter `HKCU\Software\Microsoft\Windows\CurrentVersion\Run` ein (`src-tauri/src/autostart.rs`, ohne Adminrechte). Gibt es eine, erscheint in der Notch „Update verfügbar“ mit **Installieren** / **Später**; installiert wird nur nach Klick und nur, wenn das Update mit dem Schlüssel aus `tauri.conf.json` (`plugins.updater.pubkey`) signiert ist.

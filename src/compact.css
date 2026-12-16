@@ -75,6 +75,7 @@
 /* ---------- Mitte (nur Notch): Ladering, Antwort, Spielstand ---------- */
 .c-mid { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); display: flex; align-items: center; justify-content: center; pointer-events: none; }
 .c-mid:empty { display: none; }
+.c-airpods { white-space: nowrap; font-variant-numeric: tabular-nums; }
 .c-mid > * { animation: chip-in 0.42s var(--settle, ease-out) both; }
 
 /* Ladering: Steuerkreuz links + R3 wird gehalten, nach 1,5 s hoert der Assistent zu */

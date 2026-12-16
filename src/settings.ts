@@ -1412,6 +1412,13 @@ function renderAll() {
   renderSport();
   renderShare();
   renderShortcuts();
+  renderAirpods();
+}
+
+/** AirPods-Karte (airpods.rs), nur Windows */
+function renderAirpods() {
+  if (navigator.userAgent.includes("Mac")) return;
+  q(".airpods-option").replaceChildren(optToggle("AirPods-Karte, wenn das Case in der Nähe aufgeht", () => s.airpods.card, (v) => { s.airpods.card = v; }));
 }
 
 async function main() {
@@ -1517,6 +1524,7 @@ async function main() {
     b.addEventListener("click", () => { dock = b.dataset.dock!; syncSegs(); invoke("dock_set", { dock }).catch(() => {}); }));
 
   // App
+  renderAirpods();
   // Autostart (autostart.rs, Windows-Startliste) und Updates (update.rs, Ergebnis zeigt die Notch)
   const auto = q<HTMLInputElement>(".autostart");
   invoke<boolean>("autostart_get").then((v) => { auto.checked = v; }).catch(() => {});

@@ -1,6 +1,6 @@
 [package]
 name = "notch"
-version = "0.3.12"
+version = "0.3.13"
 description = "Notch - Dynamic-Island-artige Infoanzeige fuer Windows und macOS"
 authors = ["Nojo"]
 edition = "2021"
@@ -72,6 +72,7 @@ features = [
   "Win32_Media_MediaFoundation",
   "Win32_Media_KernelStreaming",
   "Devices_Bluetooth",
+  "Devices_Bluetooth_Advertisement",
   "Devices_Bluetooth_GenericAttributeProfile",
   "Devices_Enumeration",
   "Foundation_Collections",
