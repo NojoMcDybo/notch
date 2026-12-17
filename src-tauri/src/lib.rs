@@ -40,6 +40,7 @@ mod media;
 mod music_style;
 mod open;
 mod share;
+mod sonar;
 mod shelf;
 mod spectrum;
 mod sport;
@@ -418,9 +419,13 @@ fn place(w: &WebviewWindow, prev: Option<Geo>) -> Option<Geo> {
         _ => mx + (mw - ww) / 2,
     };
     let g = Geo { wx, wy: my, ww, wh, scale: s, mon: (mx, my, mw, mh) };
-    if prev != Some(g) {
-        let _ = w.set_size(PhysicalSize::new(ww as u32, wh as u32));
-        let _ = w.set_position(PhysicalPosition::new(g.wx, g.wy));
+    let (pos, size) = (PhysicalPosition::new(g.wx, g.wy), PhysicalSize::new(ww as u32, wh as u32));
+    // Windows (und Wechsel zwischen Monitoren mit anderer Skalierung) aendern Groesse/Lage von selbst, z. B. auf 80 %:
+    // dann sitzt die Mitte der Notch nicht mehr in der Bildschirmmitte. Darum gegen das echte Fenster pruefen,
+    // nicht nur gegen den letzten Sollwert.
+    if prev != Some(g) || w.outer_position().ok() != Some(pos) || w.outer_size().ok() != Some(size) {
+        let _ = w.set_size(size);
+        let _ = w.set_position(pos);
     }
     Some(g)
 }
@@ -434,13 +439,16 @@ fn spawn_pointer(w: WebviewWindow, hwnd: isize) {
             .unwrap_or(Geo { wx: 0, wy: 0, ww: 640, wh: 400, scale: 1.0, mon: (0, 0, 1920, 1080) });
         let mut inside_prev = false;
         let mut click_prev = false;
+        let mut lbutton_prev = false;
         let mut fs_prev = false;
         let mut peek = false;
         let mut away_since: Option<std::time::Instant> = None;
         let mut tick: u32 = 0;
         let mut last_fg: isize = 0;
         loop {
-            win::enforce(hwnd, !inside_prev);
+            // click_prev (Notch, Kreis oder Karte), nicht inside_prev: sonst macht diese Zeile das Fenster in jeder Runde wieder
+            // durchklickbar, solange die Maus nur auf Karte oder Kreis liegt, und deren Knoepfe nehmen kaum Klicks an
+            win::enforce(hwnd, !click_prev);
             // Klick auf die Notch soll dem aktuellen Programm nicht den Fokus klauen
             let fg = win::foreground();
             // Mac: vorne ist „die Notch“ auch, wenn das Einstellungsfenster den Fokus hat — das darf ihn behalten
@@ -473,7 +481,7 @@ fn spawn_pointer(w: WebviewWindow, hwnd: isize) {
                     geo = g;
                 }
             }
-            if tick % 120 == 0 && tick > 0 {
+            if tick % 30 == 0 && tick > 0 {
                 // Aufloesung / Monitore koennen sich aendern
                 if let Some(g) = place(&w, Some(geo)) {
                     geo = g;
@@ -533,6 +541,12 @@ fn spawn_pointer(w: WebviewWindow, hwnd: isize) {
                 #[cfg(not(windows))]
                 let _ = w.set_ignore_cursor_events(!click_prev);
             }
+            // Klick neben die Notch: das Frontend schliesst, was sie ohne Maus offen haelt (Fehlermeldung, Hinweis)
+            let lbutton = win::lbutton_down();
+            if lbutton && !lbutton_prev && !inside && !on_bubble {
+                let _ = w.emit("outside-click", ());
+            }
+            lbutton_prev = lbutton;
             if inside != inside_prev {
                 inside_prev = inside;
                 HOVER.store(inside, Ordering::Relaxed);
@@ -705,6 +719,9 @@ pub fn run() {
             cam::cam_live,
             cam::cam_config,
             airpods::airpods_connect,
+            sonar::sonar_state,
+            sonar::sonar_scene,
+            sonar::sonar_mic,
             airpods::airpods_release
         ])
         .setup(|app| {

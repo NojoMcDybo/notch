@@ -192,20 +192,27 @@ function drawGraph(a: BgActivity, range: number, st: { sel?: number }, o: BgOpts
     svg.append(sv("circle", { class: `bg-pt ${cls}`, cx: x(t).toFixed(1), cy: y(v).toFixed(1), r }));
   }
   // ausgewaehlter Punkt: Ring + Zeit und Wert oben
-  const sel = st.sel != null ? pts.find((p) => p[0] === st.sel) : undefined;
-  if (sel) {
-    const sx = x(sel[0]), sy = y(sel[1]);
-    svg.append(sv("line", { class: "bg-selline", x1: sx, x2: sx, y1: T, y2: B }));
-    svg.append(sv("circle", { class: "bg-sel", cx: sx, cy: sy, r: r + 3.5 }));
-    const label = `${hhmm(sel[0])} · ${Math.round(sel[1])} ${a.unit ?? "mg/dL"}`;
+  // Zeit und Wert eines Punkts: Hilfslinie, Ring und Sprechblase (wie das Lesefeld in Haze). Gilt fuer Auswahl und Darueberfahren.
+  const unit = a.unit ?? "mg/dL";
+  const detail = (g: Element, p: [number, number]) => {
+    const sx = x(p[0]), sy = y(p[1]);
+    g.append(sv("line", { class: "bg-selline", x1: sx, x2: sx, y1: T, y2: B }));
+    g.append(sv("circle", { class: "bg-sel", cx: sx, cy: sy, r: r + 3.5 }));
+    const label = `${hhmm(p[0])} · ${Math.round(p[1])} ${unit}`;
     const w = label.length * 6.1 + 14;
     const bx = Math.min(Math.max(L, sx - w / 2), R - w);
     const by = sy - 30 < T ? sy + 10 : sy - 30;
-    svg.append(sv("rect", { class: "bg-tip", x: bx, y: by, width: w, height: 20, rx: 6 }));
+    g.append(sv("rect", { class: "bg-tip", x: bx, y: by, width: w, height: 20, rx: 6 }));
     const tt = sv("text", { class: "bg-tiptext", x: bx + w / 2, y: by + 14, "text-anchor": "middle" });
     tt.textContent = label;
-    svg.append(tt);
-  }
+    g.append(tt);
+  };
+  const sel = st.sel != null ? pts.find((p) => p[0] === st.sel) : undefined;
+  const selG = sv("g", {});
+  if (sel) detail(selG, sel);
+  svg.append(selG);
+  const hovG = sv("g", { class: "bg-hover" });
+  svg.append(hovG);
   if (!pts.length) {
     const t = sv("text", { class: "bg-empty", x: (L + R) / 2, y: (T + B) / 2, "text-anchor": "middle" });
     t.textContent = "keine Werte in diesem Zeitraum";
@@ -237,11 +244,33 @@ function drawGraph(a: BgActivity, range: number, st: { sel?: number }, o: BgOpts
     const next = best ? best[0] : undefined;
     if (next !== st.sel) { st.sel = next; o.onChange(); }
   };
+  // Darueberfahren: naechster Punkt in der Waagerechten zeigt Zeit und Wert, ohne den Graphen neu zu bauen
+  let hovT = -1;
+  svg.addEventListener("pointermove", (e) => {
+    if (!pts.length) return;
+    const rect = svg.getBoundingClientRect();
+    const mx = ((e.clientX - rect.left) / rect.width) * W;
+    let best = pts[0], bd = Infinity;
+    for (const p of pts) { const d = Math.abs(x(p[0]) - mx); if (d < bd) { bd = d; best = p; } }
+    if (bd > 16 || mx > R) { leave(); return; }
+    if (best[0] === hovT) return;
+    hovT = best[0];
+    hovG.replaceChildren();
+    detail(hovG, best);
+    selG.setAttribute("display", "none");
+  });
+  const leave = () => {
+    if (hovT < 0) return;
+    hovT = -1;
+    hovG.replaceChildren();
+    selG.removeAttribute("display");
+  };
+  svg.addEventListener("pointerleave", leave);
   svg.addEventListener("dblclick", (e) => e.stopPropagation());
   svg.addEventListener("contextmenu", (e) => e.stopPropagation());
   svg.setAttribute("title", "");
   const wrap = mk("div", "bg-graph-wrap");
-  wrap.title = `Punkt antippen: Zeit und Wert · Doppelklick: ${a.app || "App"} öffnen`;
+  wrap.title = `Über einen Punkt fahren oder antippen: Zeit und Wert · Doppelklick: ${a.app || "App"} öffnen`;
   wrap.append(svg);
   return wrap;
 }

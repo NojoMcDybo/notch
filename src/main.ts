@@ -26,6 +26,7 @@ const CAM_ID = "notch:iphone:cam";
 document.querySelectorAll<SVGElement>("svg[data-icon]").forEach((s) => {
   s.replaceWith(iconNode(s.dataset.icon as IconName, { cls: s.getAttribute("class") ?? undefined }));
 });
+import { AudioRow } from "./audio-row";
 import { esCard, esMid, esSig, esVoice, type Esports } from "./esports";
 import "./esports.css";
 import { lgAnimate, lgCard, lgMid, lgSig, lgVoice, type LolGame } from "./lolgame";
@@ -187,6 +188,7 @@ let voiceKey = "";
 /** kurze Bestaetigung in der kleinen Notch, nachdem die AirPods verbunden sind */
 const AIR_FLASH_MS = 3200;
 let airFlash: { until: number; text: string } = { until: 0, text: "" };
+const audioRow = new AudioRow(q(".audio-row"), () => render(false));
 const airpods = new AirPodsCard(q("#notch"), {
   connect: () => invoke("airpods_connect"),
   disconnect: () => invoke("airpods_release"),
@@ -498,7 +500,11 @@ function pulseCatchUp(box: HTMLElement) {
   if (since < p.dur) beatOn(box, p.dur, since);
 }
 
+// Laeuft nur, solange eine Aktivitaet einen Puls hat; sonst wuerde der Leerlauf 60x pro Sekunde das Fenster wecken
+let pulseRaf = 0;
+const pulseWake = () => { if (!pulseRaf && acts.some((a) => a.pulse && a.pulse > 0)) pulseRaf = requestAnimationFrame(pulseTick); };
 function pulseTick(t: number) {
+  pulseRaf = 0;
   const dt = pulseLast ? Math.min((t - pulseLast) / 1000, 2) : 0;
   pulseLast = t;
   const live = new Set<string>();
@@ -518,9 +524,9 @@ function pulseTick(t: number) {
     }
   }
   for (const id of pulses.keys()) if (!live.has(id)) pulses.delete(id);
-  requestAnimationFrame(pulseTick);
+  if (live.size) pulseRaf = requestAnimationFrame(pulseTick);
+  else pulseLast = 0;
 }
-requestAnimationFrame(pulseTick);
 
 function eq(playing: boolean) {
   const e = el("div", "eq" + (playing ? "" : " paused") + (Date.now() - meter.at < 400 ? " live" : ""));
@@ -1847,7 +1853,7 @@ function renderPresets() {
   const tBody = el("div", "tp-body tp-timer");
   tBody.append(picker, start);
   const pBody = el("div", "tp-body tp-pomo");
-  pBody.append(pomoPicker((work, brk) => { invoke("pomo_start", { work, brk }); setView("home"); }));
+  pBody.append(pomoPicker((work, brk) => { invoke("pomo_start", { work, brk }); setView("home"); }, hold));
   // Umschalter wie die Medienquelle im Player („Spotify ⇄“)
   const chip = el("button", "tp-mode");
   const setMode = (m: TimerMode) => {
@@ -2011,6 +2017,7 @@ async function main() {
   await listen<{ key: string; src: string }>("media-cover", (e) => { setCover(e.payload.src); render(); });
   await listen<Activity[]>("activities", (e) => {
     acts = e.payload;
+    pulseWake();
     const pm = acts.find((a) => a.id === TIMER_ID)?.pomo;
     if (pm?.over_since && pm.over_since !== pomoOver && Date.now() - pm.over_since < 4000) pomoChime(pm.phase);
     pomoOver = pm?.over_since ?? 0;
@@ -2026,6 +2033,16 @@ async function main() {
     peekUntil = Date.now() + 3500;
     render();
     setTimeout(render, 3600);
+  });
+  // Klick neben die Notch (Rust meldet ihn, das Fenster ist dort durchklickbar): Fehlermeldung, Hinweis, QR-Code und
+  // Tastaturfokus schliessen sich; Timer-Alarm und Anfragen vom iPhone bleiben, die will man bewusst beantworten
+  await listen("outside-click", () => {
+    peekUntil = 0;
+    newsUntil = 0;
+    if (voiceMode() === "panel") { voice.stop(); showVoice("off"); }
+    if (!qrPanel.hidden) closeQr();
+    (document.activeElement as HTMLElement | null)?.blur();
+    render();
   });
   await listen<boolean>("fullscreen", (e) => { fullscreen = e.payload; render(); });
   await listen<boolean>("peek", (e) => { peek = e.payload; render(); });
@@ -2121,6 +2138,7 @@ async function main() {
   setMedia(snap.media);
   setCover(snap.cover);
   acts = snap.activities;
+  pulseWake();
   watchFolio(acts);
   shelf = snap.shelf;
   clips = snap.clips ?? [];
@@ -2262,6 +2280,7 @@ async function main() {
     // Konferenz: mehrere laufende Spiele wechseln sich in der Mitte alle 8 s ab
     if (bgTick % 16 === 0 && centerCandidates().length > 1) { rotate++; render(false); }
     if (state === "expanded") { tickProgress(); tickClock(); tickAges(); }
+    audioRow.tick(state === "expanded");
     // eigenes Spiel: Countdowns zählen auch zwischen zwei Meldungen von Vantage weiter
     if (lolFocus()) render(false);
     // Verlaufs-Eintraege altern auch ohne neue Meldung: "vor X Min", grau ab 12 Min (alle 10 s pruefen)

@@ -194,6 +194,24 @@ svg { display: block; }
 .vol[data-lvl="0"] .mx { display: block; }
 .vol .slider { flex: 1; }
 
+/* Audio-Zeile (audio-row.ts): Szenen und Mikrofon, gleiche Sprache wie die anderen Chips */
+.audio-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 2px 2px 0; }
+.audio-row[hidden] { display: none; }
+.au-scenes { display: flex; gap: 4px; padding: 2px; border-radius: 15px; background: rgba(255, 255, 255, 0.07); }
+.au-scene, .au-mic, .au-opt { height: 24px; padding: 0 11px; border-radius: 12px; font-size: 12px; color: var(--fg2); transition: background 0.15s, color 0.15s, transform 0.12s; white-space: nowrap; }
+.au-scene:hover, .au-opt:hover { color: var(--fg); background: rgba(255, 255, 255, 0.08); }
+.au-scene.on, .au-opt.on { color: var(--fg); background: rgba(255, 255, 255, 0.2); font-weight: 500; }
+.au-scene:active, .au-mic.pick:active, .au-opt:active { transform: scale(0.95); }
+.au-scene.busy, .au-opt.busy { opacity: 0.55; pointer-events: none; }
+.au-scene.nope, .au-opt.nope { animation: nope 0.35s; }
+.au-mic { display: inline-flex; align-items: center; gap: 5px; margin-left: auto; background: rgba(255, 255, 255, 0.07); max-width: 55%; }
+.au-mic svg { width: 13px; height: 13px; flex: none; fill: currentColor; }
+.au-mic span { overflow: hidden; text-overflow: ellipsis; }
+.au-mic:not(.pick) { cursor: default; }
+.au-mic.pick:hover { color: var(--fg); background: rgba(255, 255, 255, 0.14); }
+.au-list { flex-basis: 100%; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 4px; }
+.au-list[hidden] { display: none; }
+
 /* Ruhe */
 .idle-info { display: flex; align-items: baseline; justify-content: space-between; padding: 4px 2px; }
 .big-clock { font-size: 34px; font-weight: 600; letter-spacing: -0.5px; font-variant-numeric: tabular-nums; }
@@ -722,30 +740,12 @@ canvas.react { position: fixed; inset: 0; width: 100%; height: 100%; pointer-eve
 .tp-timer { padding: 0 6px; }
 @keyframes tp-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
 
-/* Pomodoro einstellen: zwei grosse, leichte Zahlen wie die Drehraeder; Farbe nur im kleinen Etikett */
-.pm-pick { flex: 1; display: flex; align-items: center; gap: 10px; padding: 0 6px; }
-.pm-set { --c: #ffb09b; flex: 1; position: relative; display: flex; flex-direction: column; align-items: center; gap: 0; padding: 2px 0; border-radius: 14px; transition: background 0.2s; }
-.pm-set.k-brk { --c: #8fdcbc; }
-.pm-set:hover { background: rgba(255, 255, 255, 0.035); }
-.pm-set-l { display: flex; align-items: center; gap: 6px; font-size: 11px; color: var(--fg2); letter-spacing: 0.02em; }
-.pm-set-l::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--c); }
-.pm-set-v { display: flex; align-items: baseline; gap: 4px; height: 40px; overflow: hidden; }
-.pm-set-v b { display: block; font-size: 32px; line-height: 40px; font-weight: 300; font-variant-numeric: tabular-nums; letter-spacing: -0.5px; color: var(--fg); }
-.pm-set-v b.tick-up { animation: pm-tick-up 0.32s var(--settle); }
-.pm-set-v b.tick-down { animation: pm-tick-down 0.32s var(--settle); }
-.pm-set-v small { font-size: 11px; color: var(--fg2); }
-/* Pfeile erscheinen erst beim Drueberfahren, wie bei einem Drehrad */
-.pm-step { position: absolute; left: 50%; width: 44px; height: 14px; margin-left: -22px; border-radius: 7px; display: grid; place-items: center; opacity: 0; transition: opacity 0.15s, background 0.15s; }
-.pm-step::before { content: ""; width: 7px; height: 7px; border: solid var(--fg2); border-width: 1.5px 0 0 1.5px; transform: translateY(2px) rotate(45deg); }
-.pm-step.down::before { transform: translateY(-2px) rotate(225deg); }
-.pm-step.up { top: -12px; }
-.pm-step.down { bottom: -12px; }
-.pm-set:hover .pm-step { opacity: 1; }
-.pm-step:hover { background: rgba(255, 255, 255, 0.08); }
-.pm-step:hover::before { border-color: var(--fg); }
-.pm-start { align-self: center; }
-@keyframes pm-tick-up { from { transform: translateY(14px); opacity: 0.2; } }
-@keyframes pm-tick-down { from { transform: translateY(-14px); opacity: 0.2; } }
+/* Pomodoro einstellen: gleiche Drehraeder wie der Timer, nur zwei Spalten; Fokus und Pause tragen ihre Farbe im Etikett */
+.pm-pick { flex: 1; display: flex; align-items: center; gap: 12px; padding: 0 6px; }
+.picker.two { grid-template-columns: repeat(2, 1fr); }
+.picker.two .wheel:first-of-type .w-unit { color: #ffb09b; }
+.picker.two .wheel:last-of-type .w-unit { color: #8fdcbc; }
+.picker.two .w-unit { left: 56%; font-size: 11.5px; }
 
 /* ---------- Pomodoro-Karte (pomodoro.ts) ----------
  * Duenner Ring, die Zeit gross und hell, Farbe (Pfirsich fuer Fokus, Mint fuer Pause) nur im Ring und im Etikett.
@@ -786,5 +786,5 @@ canvas.react { position: fixed; inset: 0; width: 100%; height: 100%; pointer-eve
 @keyframes pm-breathe { 50% { transform: scale(1.5); } }
 @keyframes pm-soft { 50% { background: color-mix(in srgb, var(--nc) 24%, transparent); } }
 @media (prefers-reduced-motion: reduce) {
-  .act.pomo[data-over] .pm-orbit, .act.pomo[data-over] .pm-core, .pm-go-next, .tp-body, .pm-set-v b { animation: none; }
+  .act.pomo[data-over] .pm-orbit, .act.pomo[data-over] .pm-core, .pm-go-next, .tp-body { animation: none; }
 }

@@ -7,6 +7,7 @@
  * Zug und laeuft wieder ab. Nach der Pause genauso zurueck in den Fokus.
  */
 import { invoke } from "@tauri-apps/api/core";
+import { Wheel } from "./wheel";
 
 export type PomoInfo = {
   phase: "work" | "break";
@@ -179,58 +180,27 @@ export function pomoChime(done: "work" | "break") {
 // ---------- Einstellen im Timer-Reiter: Fokus und Pause ----------
 
 const KEY = "pomo-pick";
-const LIMIT = { work: [1, 180], brk: [1, 60] } as const;
-/** Fokus unter 10 Minuten in Einerschritten, darueber in Fuenfern; Pause immer in Einern */
-const step = (kind: "work" | "brk", v: number, up: boolean) => (kind === "work" && (v > 10 || (v === 10 && up)) ? 5 : 1);
 
-/** Zwei grosse, leichte Zahlen wie die Drehraeder des Timers: Mausrad, Pfeile oder Ziehen nach oben/unten */
-export function pomoPicker(onStart: (work: number, brk: number) => void) {
-  const val = { work: 25, brk: 5 };
+/** Dieselben Drehraeder wie beim normalen Timer (Fokus in Minuten, Pause in Minuten) mit dem gleichen Start-Knopf */
+export function pomoPicker(onStart: (work: number, brk: number) => void, hold: (on: boolean) => void) {
+  let last = [25, 5];
   try {
     const s = JSON.parse(localStorage.getItem(KEY) ?? "null");
-    if (s && typeof s === "object") { val.work = Number(s.work) || 25; val.brk = Number(s.brk) || 5; }
+    if (s && typeof s === "object") last = [Math.min(120, Number(s.work) || 25), Math.min(59, Number(s.brk) || 5)];
   } catch { /* kein Speicher */ }
-
-  const box = div("pm-pick");
-  const field = (kind: "work" | "brk", label: string) => {
-    const w = div(`pm-set k-${kind}`);
-    const l = div("pm-set-l");
-    l.textContent = label;
-    const up = document.createElement("button");
-    up.className = "pm-step up";
-    up.title = "Mehr";
-    const down = document.createElement("button");
-    down.className = "pm-step down";
-    down.title = "Weniger";
-    const num = document.createElement("b");
-    const v = div("pm-set-v");
-    const unit = document.createElement("small");
-    unit.textContent = "min";
-    v.append(num, unit);
-    const show = () => { num.textContent = String(val[kind]); };
-    const set = (more: boolean) => {
-      const [lo, hi] = LIMIT[kind];
-      const cur = val[kind];
-      const st = step(kind, cur, more);
-      const n = more ? Math.floor(cur / st) * st + st : Math.ceil(cur / st) * st - st;
-      const next = Math.min(hi, Math.max(lo, n));
-      if (next === cur) return;
-      val[kind] = next;
-      show();
-      num.classList.remove("tick-up", "tick-down"); void num.offsetWidth; num.classList.add(more ? "tick-up" : "tick-down");
-      try { localStorage.setItem(KEY, JSON.stringify(val)); } catch { /* egal */ }
-    };
-    up.addEventListener("click", () => set(true));
-    down.addEventListener("click", () => set(false));
-    w.addEventListener("wheel", (e) => { e.preventDefault(); set(e.deltaY < 0); }, { passive: false });
-    w.append(l, up, v, down);
-    show();
-    return w;
-  };
+  const wheels = [new Wheel(121, last[0], "Fokus", hold), new Wheel(60, last[1], "Pause", hold)];
+  const picker = div("picker two");
+  picker.append(div("pick-band"), ...wheels.map((w) => w.el));
   const go = document.createElement("button");
-  go.className = "pick-start pm-start";
+  go.className = "pick-start";
   go.textContent = "Start";
-  go.addEventListener("click", () => onStart(val.work, val.brk));
-  box.append(field("work", "Fokus"), field("brk", "Pause"), go);
+  go.addEventListener("click", () => {
+    const [work, brk] = wheels.map((w) => w.get());
+    if (!work || !brk) { go.classList.remove("nope"); void go.offsetWidth; go.classList.add("nope"); return; }
+    try { localStorage.setItem(KEY, JSON.stringify({ work, brk })); } catch { /* egal */ }
+    onStart(work, brk);
+  });
+  const box = div("pm-pick");
+  box.append(picker, go);
   return box;
 }

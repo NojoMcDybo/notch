@@ -183,8 +183,8 @@ fn paired() -> windows::core::Result<Vec<Headphones>> {
     Ok(found)
 }
 
-/// Auftrag schicken und warten: „angenommen“ heisst noch nicht „verbunden“. Nach Benutzung am iPhone klappt
-/// oft erst der zweite Anlauf.
+/// Auftrag schicken und warten: „angenommen“ heisst noch nicht „verbunden“. Nach Benutzung am iPhone braucht Windows
+/// oft mehrere Anlaeufe, darum alle 5 s erneut anstossen, solange sich nichts getan hat (insgesamt 30 s).
 fn switch(connect: bool) -> Result<(), String> {
     let _ = unsafe { CoInitializeEx(None, COINIT_MULTITHREADED) };
     let pods = paired().map_err(|e| e.to_string())?;
@@ -192,17 +192,20 @@ fn switch(connect: bool) -> Result<(), String> {
         return Err("Nicht gekoppelt".into());
     }
     let id = if connect { KSPROPERTY_ONESHOT_RECONNECT } else { KSPROPERTY_ONESHOT_DISCONNECT };
-    for _ in 0..2 {
+    for _ in 0..6 {
+        // trennen: erst fertig, wenn auch das Headset weg ist
+        let done = |pods: &[Headphones]| if connect { playing(pods) } else { !pods.iter().any(Headphones::connected) };
+        if done(&pods) {
+            return Ok(());
+        }
         for h in &pods {
             let _ = unsafe { request(&h.control, id, KSPROPERTY_TYPE_GET, &mut []) };
         }
-        for _ in 0..48 {
-            // trennen: erst fertig, wenn auch das Headset weg ist
-            let done = if connect { playing(&pods) } else { !pods.iter().any(Headphones::connected) };
-            if done {
+        for _ in 0..20 {
+            std::thread::sleep(Duration::from_millis(250));
+            if done(&pods) {
                 return Ok(());
             }
-            std::thread::sleep(Duration::from_millis(250));
         }
     }
     Err(if connect { "Nicht erreichbar" } else { "Trennen ging nicht" }.into())

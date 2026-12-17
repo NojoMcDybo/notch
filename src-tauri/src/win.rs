@@ -64,6 +64,13 @@ pub fn fullscreen_foreground(mon: (i32, i32, i32, i32)) -> bool {
         if pid == std::process::id() {
             return false;
         }
+        // Overwolf-Programme (Outplayed & Co.) legen ein randloses, bildschirmgrosses Fenster ueber alles,
+        // sind aber kein Spiel: dort soll die Notch normal bleiben
+        if let Some(exe) = process_path(pid).and_then(|p| p.rsplit(['\\', '/']).next().map(str::to_lowercase)) {
+            if exe.starts_with("overwolf") || exe.starts_with("outplayed") {
+                return false;
+            }
+        }
         let mut cls = [0u16; 64];
         let n = GetClassNameW(fg, &mut cls) as usize;
         let cls = String::from_utf16_lossy(&cls[..n]);
