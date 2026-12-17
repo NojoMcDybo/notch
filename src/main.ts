@@ -27,6 +27,7 @@ document.querySelectorAll<SVGElement>("svg[data-icon]").forEach((s) => {
   s.replaceWith(iconNode(s.dataset.icon as IconName, { cls: s.getAttribute("class") ?? undefined }));
 });
 import { AudioRow } from "./audio-row";
+import { SonosCard } from "./sonos-card";
 import { esCard, esMid, esSig, esVoice, type Esports } from "./esports";
 import "./esports.css";
 import { lgAnimate, lgCard, lgMid, lgSig, lgVoice, type LolGame } from "./lolgame";
@@ -188,7 +189,12 @@ let voiceKey = "";
 /** kurze Bestaetigung in der kleinen Notch, nachdem die AirPods verbunden sind */
 const AIR_FLASH_MS = 3200;
 let airFlash: { until: number; text: string } = { until: 0, text: "" };
-const audioRow = new AudioRow(q(".audio-row"), () => render(false));
+const audioRow = new AudioRow(q(".audio-row"), () => settings.audio.devices,
+  (devs) => { settings = { ...settings, audio: { devices: devs } }; invoke("settings_set", { settings }).catch(() => {}); },
+  () => render(false),
+  () => sonosCard.toggle(),
+  () => { invoke<Volume>("volume_get").then((v) => { volume = v; renderVolume(); }).catch(() => {}); });
+const sonosCard = new SonosCard(q("#notch"), { changed: () => render(false) });
 const airpods = new AirPodsCard(q("#notch"), {
   connect: () => invoke("airpods_connect"),
   disconnect: () => invoke("airpods_release"),
@@ -1962,9 +1968,14 @@ function render(full = true) {
     : { x: dock === "left" ? 0 : innerWidth - s.w, y: (innerHeight - s.h) / 2, w: s.w, h: s.h, r: s.r };
   const fold = (side ? SIDE : SIZE)[state === "idle" ? "idle" : "compact"];
   const bub = bubble.place(voiceMode() === "bubble", (acting > 0 && voiceUi === "thinking" ? "acting" : voiceUi) as BubbleState, box, dock, e, side ? fold.w : fold.h);
-  const card = airpods.place(box, dock, !fullscreen && !(side && state === "expanded")); // seitlich passt beides nicht nebeneinander
+  const apCard = airpods.place(box, dock, !fullscreen && !(side && state === "expanded")); // seitlich passt beides nicht nebeneinander
+  const snCard = sonosCard.place(box, dock, !fullscreen);
+  const card = apCard && snCard ? union(apCard, snCard) : apCard ?? snCard;
   // Kreis: klickbar, aber kein Hover-Bereich (sonst klappt die Notch auf, wenn man ueber den Kreis faehrt)
-  invoke("set_hit_rect", { rect: passiveInFullscreen() ? { x: 0, y: 0, w: 0, h: 0 } : rect, bubble: bub, card });
+  // Weg von der Notch zur Sonos-Karte zaehlt als Notch: wer zuegig hinuebergeht, behaelt sie aufgeklappt
+  const keep = snCard && dock === "top" && state === "expanded"
+    ? { x: snCard.x, y: rect.y + rect.h, w: snCard.w, h: Math.max(0, snCard.y + snCard.h - (rect.y + rect.h)) } : null;
+  invoke("set_hit_rect", { rect: passiveInFullscreen() ? { x: 0, y: 0, w: 0, h: 0 } : rect, bubble: bub, card, keep });
   if (state === "expanded" && countdowns.size) tickCountdowns();
 }
 
@@ -2039,6 +2050,8 @@ async function main() {
   await listen("outside-click", () => {
     peekUntil = 0;
     newsUntil = 0;
+    audioRow.dismiss();
+    sonosCard.close();
     if (voiceMode() === "panel") { voice.stop(); showVoice("off"); }
     if (!qrPanel.hidden) closeQr();
     (document.activeElement as HTMLElement | null)?.blur();
@@ -2095,6 +2108,7 @@ async function main() {
   // Einstellungen (Rangliste der kleinen Notch) — aendern sich live aus dem Einstellungsfenster
   await listen<unknown>("settings", (e) => {
     settings = normalize(e.payload);
+    audioRow.repaint();
     syncWake();
     compactSig = "";
     if (settings.music.react === "off") reactor.stop();

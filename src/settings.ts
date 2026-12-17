@@ -1413,7 +1413,90 @@ function renderAll() {
   renderShare();
   renderShortcuts();
   renderAirpods();
+  void renderAudio();
 }
+
+/**
+ * Audio-Zeile (sonar.rs): alle Geraete, die Sonar kennt, je mit Beschriftung, Ein/Aus und Reihenfolge.
+ * Neue Geraete (z. B. AirPods, sobald verbunden) kommen hier am Ende dazu und sind zunaechst sichtbar.
+ */
+async function renderAudio() {
+  if (navigator.userAgent.includes("Mac")) return;
+  const box = q(".audio-options");
+  let st: { available: boolean; outputs: AudioInfo[]; mics: AudioInfo[] } | null = null;
+  try { st = await invoke("sonar_state"); } catch { /* ohne Sonar */ }
+  const list = s.audio.devices;
+  const now = new Map<string, AudioInfo>();
+  let changed = false;
+  if (st?.available) {
+    for (const [infos, out] of [[st.outputs, true], [st.mics, false]] as const) {
+      for (const d of infos) {
+        now.set(d.id + out, d);
+        const known = list.find((x) => x.id === d.id && x.out === out);
+        if (!known) { list.push({ id: d.id, name: d.name, label: "", out, hidden: false }); changed = true; }
+        else if (known.name !== d.name) { known.name = d.name; changed = true; }
+      }
+    }
+  }
+  if (changed) commit();
+  box.replaceChildren();
+  if (!st?.available && !list.length) return;
+  const head = el("div", "field");
+  head.append("Audio-Zeile");
+  head.append(el("small", "faint", st?.available ? "Welche Aus- und Eingänge in der Notch stehen (über SteelSeries Sonar)" : "Sonar läuft gerade nicht – hier stehen die zuletzt gesehenen Geräte"));
+  box.append(head);
+  for (const out of [true, false]) {
+    const group = list.filter((d) => d.out === out);
+    if (!group.length) continue;
+    const sec = el("div", "au-set");
+    sec.append(el("div", "au-set-h", out ? "Ausgänge" : "Eingänge"));
+    group.forEach((d, i) => {
+      const info = now.get(d.id + out);
+      const row = el("div", "au-set-row");
+      row.classList.toggle("off", d.hidden);
+      row.classList.toggle("gone", !info);
+      const label = el("input", "text-input") as HTMLInputElement;
+      label.type = "text";
+      label.maxLength = 24;
+      label.value = d.label;
+      label.placeholder = info?.label ?? d.name;
+      label.title = "Beschriftung in der Notch (leer = automatisch)";
+      label.addEventListener("change", () => { d.label = label.value.trim(); commit(); });
+      const name = el("small", "faint", info ? d.name : `${d.name} · nicht verbunden`);
+      const show = el("input") as HTMLInputElement;
+      show.type = "checkbox";
+      show.checked = !d.hidden;
+      show.setAttribute("role", "switch");
+      show.title = d.hidden ? "In der Notch ausgeblendet" : "In der Notch sichtbar";
+      show.addEventListener("change", () => { d.hidden = !show.checked; commit(); void renderAudio(); });
+      const sw = el("label", "toggle-row mini");
+      sw.append(show, el("span", "toggle"));
+      const move = (by: number) => {
+        // innerhalb der Gruppe verschieben, die Reihenfolge der Gesamtliste bleibt erhalten
+        const j = group.indexOf(d) + by;
+        if (j < 0 || j >= group.length) return;
+        const a = list.indexOf(d), b = list.indexOf(group[j]);
+        [list[a], list[b]] = [list[b], list[a]];
+        commit();
+        void renderAudio();
+      };
+      const up = el("button", "button secondary icon", "↑");
+      up.disabled = i === 0;
+      up.title = "Nach vorn";
+      up.addEventListener("click", () => move(-1));
+      const down = el("button", "button secondary icon", "↓");
+      down.disabled = i === group.length - 1;
+      down.title = "Nach hinten";
+      down.addEventListener("click", () => move(1));
+      const text = el("div", "au-set-t");
+      text.append(label, name);
+      row.append(text, sw, up, down);
+      sec.append(row);
+    });
+    box.append(sec);
+  }
+}
+type AudioInfo = { id: string; name: string; label: string };
 
 /** AirPods-Karte (airpods.rs), nur Windows */
 function renderAirpods() {
@@ -1525,6 +1608,7 @@ async function main() {
 
   // App
   renderAirpods();
+  void renderAudio();
   // Autostart (autostart.rs, Windows-Startliste) und Updates (update.rs, Ergebnis zeigt die Notch)
   const auto = q<HTMLInputElement>(".autostart");
   invoke<boolean>("autostart_get").then((v) => { auto.checked = v; }).catch(() => {});

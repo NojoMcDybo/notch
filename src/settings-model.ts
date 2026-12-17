@@ -38,6 +38,8 @@ export type CompactSettings = {
   fullscreen: { mode: FullscreenMode };
   /** Windows: Karte beim Oeffnen des AirPods-Case (airpods.rs) */
   airpods: { card: boolean };
+  /** Audio-Zeile (sonar.rs): Reihenfolge, Beschriftung und Sichtbarkeit der Aus- und Eingaenge; Reihenfolge = Listenreihenfolge */
+  audio: { devices: AudioDev[] };
   /** Live-Sport (sport.rs): Wettbewerbe, Lieblingsteams, wann die Notch aufklappt */
   sport: SportSettings;
   /** eigene Kuerzel (shortcuts.rs, gamepad.rs): Tastatur fuer den Sprachassistenten, Controller-Kombinationen */
@@ -127,6 +129,7 @@ export const DEFAULTS: CompactSettings = {
   folio: { flash: true, flashSec: 2 },
   fullscreen: { mode: "hide" },
   airpods: { card: true },
+  audio: { devices: [] },
   sport: { on: true, leagues: ["bl1", "dfbteam"], teams: [], scope: "all", expand: "goals", center: true, pitch: true, fullscreen: true },
   share: { on: false, name: "", folder: "", trusted: [], pmd3: "" },
   voice: { engine: "openai", openaiModel: "mini", claudeModel: "haiku", wake: false },
@@ -140,6 +143,18 @@ const num = (v: unknown, lo: number, hi: number, d: number) => {
   const n = Number(v);
   return Number.isFinite(n) ? Math.min(hi, Math.max(lo, n)) : d;
 };
+export type AudioDev = { id: string; name: string; label: string; out: boolean; hidden: boolean };
+function audioDevs(v: unknown): AudioDev[] {
+  const seen = new Set<string>();
+  const out: AudioDev[] = [];
+  for (const x of Array.isArray(v) ? v : []) {
+    const d = obj(x);
+    if (typeof d.id !== "string" || !d.id || seen.has(d.id + d.out)) continue;
+    seen.add(d.id + d.out);
+    out.push({ id: d.id, name: String(d.name ?? "").slice(0, 80), label: String(d.label ?? "").slice(0, 24), out: d.out !== false, hidden: d.hidden === true });
+  }
+  return out.slice(0, 60);
+}
 const bool = (v: unknown, d: boolean) => (typeof v === "boolean" ? v : d);
 const obj = (v: unknown): Record<string, unknown> => (v && typeof v === "object" ? (v as Record<string, unknown>) : {});
 
@@ -172,6 +187,7 @@ export function normalize(raw: unknown): CompactSettings {
     fullscreen: { mode: FULLSCREEN_MODES.includes(fs.mode as FullscreenMode) ? (fs.mode as FullscreenMode) : DEFAULTS.fullscreen.mode },
     sport: sport(sp),
     airpods: { card: bool(obj(r.airpods).card, true) },
+    audio: { devices: audioDevs(obj(r.audio).devices) },
     shortcuts: shortcuts(obj(r.shortcuts)),
     voice: {
       engine: vo.engine === "claude" ? "claude" : "openai",

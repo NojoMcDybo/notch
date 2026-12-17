@@ -173,13 +173,13 @@ svg { display: block; }
 .seek.pending .fill { transition: none; }
 
 .side { display: flex; flex-direction: column; align-items: center; gap: 4px; }
-.controls { display: flex; align-items: center; gap: 2px; }
-.controls button { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; transition: background 0.15s, transform 0.12s, opacity 0.15s; }
+.controls { display: flex; align-items: stretch; gap: 0; }
+.controls button { display: grid; place-items: center; width: 44px; height: 40px; border-radius: 8px; transition: background 0.15s, transform 0.12s, opacity 0.15s; }
 .controls button:hover { background: var(--hover); }
-.controls button:active { transform: scale(0.86); }
+.controls button:active { transform: scale(0.95); }
 .controls button:disabled { opacity: 0.3; pointer-events: none; }
-.controls svg { width: 20px; height: 20px; fill: currentColor; }
-.controls .play { width: 40px; height: 40px; }
+.controls svg { width: 20px; height: 20px; fill: currentColor; stroke: currentColor; stroke-width: 1.8; stroke-linejoin: round; }
+.controls .play { width: 52px; height: 40px; }
 .controls .play svg { width: 26px; height: 26px; }
 .player .i-pause { display: none; }
 .player.playing .i-pause { display: block; }
@@ -194,23 +194,45 @@ svg { display: block; }
 .vol[data-lvl="0"] .mx { display: block; }
 .vol .slider { flex: 1; }
 
-/* Audio-Zeile (audio-row.ts): Szenen und Mikrofon, gleiche Sprache wie die anderen Chips */
-.audio-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 2px 2px 0; }
-.audio-row[hidden] { display: none; }
-.au-scenes { display: flex; gap: 4px; padding: 2px; border-radius: 15px; background: rgba(255, 255, 255, 0.07); }
-.au-scene, .au-mic, .au-opt { height: 24px; padding: 0 11px; border-radius: 12px; font-size: 12px; color: var(--fg2); transition: background 0.15s, color 0.15s, transform 0.12s; white-space: nowrap; }
-.au-scene:hover, .au-opt:hover { color: var(--fg); background: rgba(255, 255, 255, 0.08); }
-.au-scene.on, .au-opt.on { color: var(--fg); background: rgba(255, 255, 255, 0.2); font-weight: 500; }
-.au-scene:active, .au-mic.pick:active, .au-opt:active { transform: scale(0.95); }
-.au-scene.busy, .au-opt.busy { opacity: 0.55; pointer-events: none; }
-.au-scene.nope, .au-opt.nope { animation: nope 0.35s; }
-.au-mic { display: inline-flex; align-items: center; gap: 5px; margin-left: auto; background: rgba(255, 255, 255, 0.07); max-width: 55%; }
-.au-mic svg { width: 13px; height: 13px; flex: none; fill: currentColor; }
-.au-mic span { overflow: hidden; text-overflow: ellipsis; }
-.au-mic:not(.pick) { cursor: default; }
-.au-mic.pick:hover { color: var(--fg); background: rgba(255, 255, 255, 0.14); }
-.au-list { flex-basis: 100%; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 4px; }
-.au-list[hidden] { display: none; }
+/* Audio-Zeile (audio-row.ts): bewusst leise. Knoepfe nur so breit wie ihr Name (24 hoch, Radius 6), Zahnrad ohne Flaeche.
+   Grundeinheit 4 px: Symbol 16, Abstand 8, Knopfabstand 4, Zeilenabstand 6. */
+.audio-row { --dim: rgba(255, 255, 255, 0.42); display: grid; grid-template-columns: minmax(0, 1fr) 24px; column-gap: 8px; row-gap: 6px; align-items: start; padding: 4px 2px 0; }
+.audio-row[hidden], .au-group[hidden] { display: none; }
+.au-group { grid-column: 1; display: grid; grid-template-columns: 16px minmax(0, 1fr); align-items: center; column-gap: 8px; }
+.au-group > svg { width: 14px; height: 14px; fill: none; stroke: var(--dim); justify-self: center; }
+.au-chips { display: flex; flex-wrap: wrap; gap: 4px; }
+.au-chip { position: relative; height: 24px; padding: 0 10px; border-radius: 6px; font-size: 11px; color: var(--dim); background: rgba(255, 255, 255, 0.04);
+  display: inline-flex; align-items: center; justify-content: center; gap: 4px; cursor: pointer; user-select: none; max-width: 100%;
+  transition: background 0.15s, color 0.15s, transform 0.12s; }
+.au-t { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.au-chip:hover { color: var(--fg2); background: rgba(255, 255, 255, 0.09); }
+.au-chip.on { color: var(--fg); background: rgba(255, 255, 255, 0.14); cursor: default; }
+.au-chip:active:not(.on) { transform: scale(0.96); }
+.au-chip.nope { animation: nope 0.35s; }
+.au-chip svg { width: 12px; height: 12px; fill: none; stroke: currentColor; flex: none; }
+.au-cfg, .au-x { flex: none; display: grid; place-items: center; width: 16px; height: 16px; margin: 0 -4px 0 0; border-radius: 4px; opacity: 0.6; }
+.au-cfg:hover, .au-x:hover { opacity: 1; background: rgba(255, 255, 255, 0.16); }
+.au-x:hover { background: rgba(255, 90, 90, 0.35); }
+.au-gear { grid-column: 2; grid-row: 1; align-self: start; display: grid; place-items: center; width: 24px; height: 24px; border-radius: 6px; color: var(--dim); opacity: 0.55;
+  transition: opacity 0.15s, color 0.15s, background 0.15s, transform 0.12s; }
+.au-gear svg { width: 14px; height: 14px; fill: none; stroke: currentColor; transition: transform 0.35s var(--settle); }
+.au-gear:hover { opacity: 1; color: var(--fg2); }
+.au-gear.on { opacity: 1; color: var(--fg); background: rgba(255, 255, 255, 0.12); }
+.au-gear.on svg { transform: rotate(60deg); }
+.au-gear:active { transform: scale(0.92); }
+.au-plus, .au-back { background: transparent; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.18); }
+.au-plus:hover, .au-back:hover { box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.4); }
+.au-chip.hop { animation: au-hop 0.95s cubic-bezier(0.3, 0.7, 0.35, 1) var(--d, 0ms) both; }
+@keyframes au-hop {
+  0% { transform: translateY(0) scale(1); }
+  30% { transform: translateY(-9px) scale(1.1); background: rgba(255, 255, 255, 0.2); color: var(--fg); }
+  58% { transform: translateY(1.5px) scale(0.97); }
+  78% { transform: translateY(-2px) scale(1.02); }
+  100% { transform: translateY(0) scale(1); }
+}
+.au-gear.spin svg { animation: au-spin 0.95s cubic-bezier(0.3, 0.7, 0.35, 1); }
+@keyframes au-spin { to { transform: rotate(180deg); } }
+.au-chip.loading::after { content: ""; flex: none; width: 9px; height: 9px; border-radius: 50%; border: 1.5px solid rgba(255, 255, 255, 0.3); border-top-color: #fff; animation: ap-spin 0.7s linear infinite; }
 
 /* Ruhe */
 .idle-info { display: flex; align-items: baseline; justify-content: space-between; padding: 4px 2px; }

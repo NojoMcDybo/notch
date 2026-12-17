@@ -41,6 +41,8 @@ mod music_style;
 mod open;
 mod share;
 mod sonar;
+#[cfg(windows)]
+mod sonos;
 mod shelf;
 mod spectrum;
 mod sport;
@@ -86,17 +88,20 @@ static HIT: Mutex<Rect> = Mutex::new(Rect { x: 0.0, y: 0.0, w: 0.0, h: 0.0 });
 static BUBBLE: Mutex<Rect> = Mutex::new(Rect { x: 0.0, y: 0.0, w: 0.0, h: 0.0 });
 /// AirPods-Karte: wie der Kreis klickbar, ohne die Notch aufzuklappen
 static CARD: Mutex<Rect> = Mutex::new(Rect { x: 0.0, y: 0.0, w: 0.0, h: 0.0 });
+/// Weg von der Notch zur Sonos-Karte: haelt die Notch aufgeklappt, solange die Maus dorthin unterwegs ist
+static KEEP: Mutex<Rect> = Mutex::new(Rect { x: 0.0, y: 0.0, w: 0.0, h: 0.0 });
 /// letzte sichtbare Form — im Vollbild meldet das Frontend eine leere; daran misst sich die Kante
 static LAST_HIT: Mutex<Rect> = Mutex::new(Rect { x: 0.0, y: 0.0, w: 0.0, h: 0.0 });
 
 #[tauri::command]
-fn set_hit_rect(rect: Rect, bubble: Option<Rect>, card: Option<Rect>) {
+fn set_hit_rect(rect: Rect, bubble: Option<Rect>, card: Option<Rect>, keep: Option<Rect>) {
     if rect.w > 0.0 && rect.h > 0.0 {
         *LAST_HIT.lock().unwrap() = rect;
     }
     *HIT.lock().unwrap() = rect;
     *BUBBLE.lock().unwrap() = bubble.unwrap_or(Rect { x: 0.0, y: 0.0, w: 0.0, h: 0.0 });
     *CARD.lock().unwrap() = card.unwrap_or(Rect { x: 0.0, y: 0.0, w: 0.0, h: 0.0 });
+    *KEEP.lock().unwrap() = keep.unwrap_or(Rect { x: 0.0, y: 0.0, w: 0.0, h: 0.0 });
 }
 
 /// Einstellung "Im Vollbild: Am Rand einblenden" (compact.fullscreen.mode == "peek", Schema im Frontend)
@@ -523,7 +528,7 @@ fn spawn_pointer(w: WebviewWindow, hwnd: isize) {
                 }
                 None => false,
             };
-            let inside = (!fs_prev || peek) && within(*HIT.lock().unwrap(), 6.0);
+            let inside = (!fs_prev || peek) && (within(*HIT.lock().unwrap(), 6.0) || within(*KEEP.lock().unwrap(), 0.0));
             let on_bubble = within(*BUBBLE.lock().unwrap(), 2.0) || within(*CARD.lock().unwrap(), 2.0);
             if peek && fs_prev {
                 if inside || at_edge {
@@ -720,8 +725,11 @@ pub fn run() {
             cam::cam_config,
             airpods::airpods_connect,
             sonar::sonar_state,
-            sonar::sonar_scene,
+            sonar::sonar_output,
             sonar::sonar_mic,
+            sonar::sonos_rooms,
+            sonar::sonos_group,
+            sonar::sonos_set,
             airpods::airpods_release
         ])
         .setup(|app| {

@@ -1,0 +1,69 @@
+/* Sonos-Karte unter der Notch (sonos-card.ts): gleiche Bauart wie die AirPods-Karte, Tropfen ueber den Filter #ap-goo */
+.sn-goo { position: fixed; inset: 0; pointer-events: none; filter: url(#ap-goo); display: none; }
+.sn-goo.live { display: block; }
+.sn-goo.hidden, .sn-card.hidden { visibility: hidden; }
+.sn-goo i { position: absolute; background: #000; }
+.sn-stub { left: var(--sx); top: var(--sy); width: var(--sw); height: var(--sh); border-radius: 0 0 14px 14px; }
+.sn-drop { left: calc(var(--hx) - 45px); top: calc(var(--hy) - 11px); width: 90px; height: 22px; border-radius: 30px;
+  transition: left 0.55s var(--settle), top 0.55s var(--settle), width 0.45s var(--settle), height 0.45s var(--settle), border-radius 0.45s var(--settle); }
+.sn-goo.out .sn-drop { left: var(--x); top: var(--y); width: 320px; height: var(--h); border-radius: 36px;
+  transition: left 0.7s var(--spring), top 0.7s var(--spring), width 0.75s 0.1s var(--spring), height 0.5s var(--spring), border-radius 0.6s var(--settle); }
+
+.sn-card { position: fixed; left: var(--x); top: var(--y); width: 320px; height: var(--h); border-radius: 36px; background: #000; overflow: hidden;
+  display: none; opacity: 0; pointer-events: none; transform: scale(0.9) translateY(-10px); transform-origin: 50% 0;
+  transition: opacity 0.12s, transform 0.3s var(--settle), left 0.62s var(--settle), top 0.62s var(--settle), height 0.5s var(--spring); }
+.sn-card.live { display: block; }
+.sn-card.out { opacity: 1; transform: none; pointer-events: auto;
+  transition: opacity 0.22s 0.42s, transform 0.6s 0.36s var(--spring), left 0.62s var(--settle), top 0.62s var(--settle), height 0.5s var(--spring); }
+.sn-card > * { position: absolute; }
+.sn-card.failed .sn-seg { animation: nope 0.4s; }
+.sn-none { left: 0; right: 0; top: 48px; margin: 0; text-align: center; font-size: 12px; color: var(--fg2); }
+
+/* Mittelpunkt der Schliessen-Flaeche (28 px) liegt auf der Ecke wie bei den AirPods */
+.sn-x { right: 22px; top: 22px; width: 28px; height: 28px; border-radius: 50%; background: #2c2c30; color: #c7c7cc; font-size: 15px; line-height: 1; text-align: center; cursor: pointer; transition: background 0.15s; }
+.sn-x:hover { background: #3a3a40; color: #fff; }
+.sn-seg { left: 50%; top: 20px; transform: translateX(-50%); display: flex; padding: 2px; border-radius: 10px; background: rgba(255, 255, 255, 0.08); }
+.sn-seg button { position: relative; height: 24px; padding: 0 14px; border-radius: 8px; font-size: 12px; color: rgba(255, 255, 255, 0.45); transition: background 0.2s, color 0.2s; }
+.sn-seg button.on { background: rgba(255, 255, 255, 0.18); color: var(--fg); }
+.sn-seg button:disabled { opacity: 0.35; pointer-events: none; }
+.sn-seg button.loading::after { content: ""; display: inline-block; width: 10px; height: 10px; margin-left: 6px; vertical-align: -1px; border-radius: 50%; border: 2px solid #ffffff44; border-top-color: #fff; animation: ap-spin 0.7s linear infinite; }
+
+.sn-stage { left: 16px; right: 16px; top: 52px; height: 104px; display: flex; justify-content: center; align-items: flex-start; }
+.sn-sp { position: relative; z-index: 1; flex: none; width: 64px; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 0; font-size: 10px; color: rgba(255, 255, 255, 0.5); background: none; }
+.sn-sp svg { width: 64px; height: 80px; overflow: visible; }
+.sn-sp.b { margin-left: var(--gap, 88px); cursor: pointer; transition: margin-left 0.7s var(--spring), opacity 0.4s, transform 0.7s var(--spring), filter 0.3s; }
+/* im WLAN-Modus: wer nicht mitspielt, ist blass; wer mitspielt, traegt ein Haekchen */
+.sn-card[data-mode="wifi"] .sn-sp.b:not(.member) { opacity: 0.4; filter: grayscale(1); }
+.sn-card[data-mode="wifi"] .sn-sp.b:hover { transform: translateY(-2px); opacity: 1; filter: none; }
+.sn-sp.b.member::after { content: "✓"; position: absolute; top: -2px; right: 0; width: 16px; height: 16px; border-radius: 50%; background: #30d158; color: #000; font-size: 10px; line-height: 16px; font-weight: 700; text-align: center; animation: sn-pop 0.4s var(--spring); }
+.sn-card[data-mode="bt"] .sn-sp.b::after { display: none; }
+@keyframes sn-pop { from { transform: scale(0); } }
+.sn-wifi, .sn-bt { position: absolute; fill: none; stroke: currentColor; stroke-linecap: round; stroke-width: 2.2; pointer-events: none; }
+.sn-wifi { z-index: 0; top: 14px; left: 50%; width: 72px; height: 54px; margin-left: -36px; color: rgba(255, 255, 255, 0.2); opacity: 0; transform: scale(0.6); transition: opacity 0.5s 0.15s, transform 0.7s 0.1s var(--spring); }
+.sn-wifi .w0 { fill: currentColor; stroke: none; }
+.sn-bt { z-index: 2; top: 0; left: 50%; width: 16px; height: 16px; margin-left: 20px; color: rgba(255, 255, 255, 0.35); transition: opacity 0.3s; }
+.sn-card[data-mode="bt"] .sn-sp.b { margin-left: -64px; opacity: 0; transform: scale(0.8); pointer-events: none; }
+.sn-row.off { display: none; }
+.sn-card[data-mode="bt"] .sn-bt { animation: sn-pulse 2.8s ease-in-out infinite; }
+.sn-card[data-mode="wifi"] .sn-bt { opacity: 0; }
+.sn-card[data-mode="wifi"] .sn-wifi { opacity: 1; transform: scale(1); }
+.sn-card[data-mode="wifi"] .sn-wifi path { animation: sn-wave 2.4s ease-in-out infinite; }
+.sn-card[data-mode="wifi"] .sn-wifi .w2 { animation-delay: 0.25s; }
+.sn-card[data-mode="wifi"] .sn-wifi .w3 { animation-delay: 0.5s; }
+@keyframes sn-wave { 0%, 100% { opacity: 0.25; } 40% { opacity: 1; } }
+@keyframes sn-pulse { 0%, 100% { opacity: 0.25; } 50% { opacity: 0.6; } }
+
+.sn-rows { left: 16px; right: 16px; top: 164px; display: flex; flex-direction: column; gap: 6px; }
+.sn-row { display: grid; grid-template-columns: 64px minmax(0, 1fr) 28px 24px; align-items: center; column-gap: 8px; font-size: 12px; }
+.sn-rn { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--fg2); }
+.sn-rp { text-align: right; color: var(--fg2); font-variant-numeric: tabular-nums; }
+.sn-row input[type="range"] { width: 100%; height: 16px; accent-color: #fff; margin: 0; cursor: pointer; }
+.sn-mute { display: grid; place-items: center; width: 24px; height: 24px; border-radius: 6px; color: var(--fg2); cursor: pointer; }
+.sn-mute:hover { background: rgba(255, 255, 255, 0.12); color: var(--fg); }
+.sn-mute.on { background: rgba(255, 255, 255, 0.16); color: var(--fg); opacity: 0.6; }
+.sn-mute svg { width: 14px; height: 14px; fill: none; stroke: currentColor; }
+
+@media (prefers-reduced-motion: reduce) {
+  .sn-goo { display: none !important; }
+  .sn-card, .sn-card * { transition-duration: 0.01s !important; transition-delay: 0s !important; animation: none !important; }
+}

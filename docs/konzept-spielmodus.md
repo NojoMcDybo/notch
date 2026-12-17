@@ -210,3 +210,27 @@ Dazwischen laufen die offenen Punkte aus der Überarbeitung (Leerlauf-Last, Prax
   per Rückfrage?
 - Tab: beim Loslassen mit Maus auf der Notch: offen lassen, bis die Maus weg ist?
 - Freefall: nur Ideen übernehmen (Empfehlung) oder zusätzlich ein Test in getrenntem Benutzer/VM?
+
+## 10. Stand 17.12. (abends): Rückmeldung zur Audio-Zeile
+
+- **Alle Geräte statt Szenen:** jede verbundene Ausgabe und Eingabe ist ein gleich breiter Knopf in einem gemeinsamen
+  Raster (Grundeinheit 4 px, bis 4 Spalten, Ausgabe und Eingabe fluchten). AirPods erscheinen, sobald sie verbunden
+  sind (der zweite Windows-Eintrag „Hands-Free“ wird bei den Ausgängen nicht gezeigt). Steam-Geräte sind immer
+  ausgeblendet. In den Einstellungen › App › Audio-Zeile: je Gerät Beschriftung, Ein/Aus und Reihenfolge.
+  Chat zieht bei Kopfhörern mit um, bei Lautsprechern (Sonos, Monitor) bleibt er im Kopfhörer.
+- **Echte Lautstärke:** der Regler der Notch verschiebt jetzt den Regler des echten Geräts hinter dem Sonar-Kanal,
+  nicht mehr den des virtuellen Sonar-Kanals. Je Gerät wird die zuletzt eingestellte Lautstärke gemerkt
+  (`%APPDATA%\de.nojo.notch\audio-volumes.json`) und beim Wechsel zurückgesetzt.
+- **Sonos (geprüft, lesend):** zwei Era 100 im WLAN gefunden (Kitchen 30 %, Bedroom 51 %), je eigene Zone. Für Windows
+  ist nur „Bedroom“ ein Wiedergabegerät; sein Windows-Regler ist nur ein digitaler Regler am PC. Darum steuert die
+  Notch bei Sonos die **Lautstärke der Box selbst** (UPnP im Heimnetz, ohne Konto). Beim ersten Wechsel auf Sonos wird
+  sie auf ein Drittel gesetzt, danach gilt die zuletzt eingestellte.
+- **Noch offen:** Sonos-Karte mit Animation (beide Boxen, Gruppieren, Lautstärke je Box, WLAN-Status). Machbar:
+  Suchen, Lautstärke, Stumm sind schon da; Gruppieren/Trennen geht über denselben Weg (Zonengruppen). Aufwand
+  grob so groß wie die AirPods-Karte. Empfehlung: ja, als nächster Schritt, wenn die Lautstärke im Alltag passt.
+- **Outplayed-Ursache:** Overwolf kennt ein Spiel namens „Notch: The Innocent LunA: Eclipsed SinnerS“, das
+  ebenfalls `notch.exe` heißt. Das Protokoll (`%LOCALAPPDATA%\Overwolf\Log\Trace_….log`) zeigt bei jedem Notch-Start
+  „Potential game found: 168661 – Notch: …“, danach startet Outplayed die Aufnahme. Das ist eine Namensgleichheit,
+  keine Eigenschaft der Notch-Fenster. Lösungen: (a) in Outplayed/Overwolf dieses Spiel abschalten, oder (b) die
+  Programmdatei umbenennen (z. B. `notch-bar.exe`). (b) berührt Installer, Signatur-Ablauf (SignPath),
+  Autostart-Eintrag und Update; deshalb nur als eigener, geplanter Schritt.

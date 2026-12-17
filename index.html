@@ -129,11 +129,11 @@
                 </div>
               </section>
 
-              <!-- Ein- und Ausgaenge ueber Sonar: Szenen Kopfhoerer/Sonos, Mikrofon (audio-row.ts), nur wenn Sonar laeuft -->
+              <!-- Ein- und Ausgaenge ueber Sonar: alle verbundenen Geraete als Raster (audio-row.ts), nur wenn Sonar laeuft -->
               <section class="audio-row" hidden>
-                <div class="au-scenes" role="group" aria-label="Ausgabe"></div>
-                <button class="au-mic" title="Mikrofon"><svg data-icon="mic"></svg><span></span></button>
-                <div class="au-list" hidden></div>
+                <div class="au-group au-out" role="group" aria-label="Ausgabe"><svg data-icon="volume"></svg><div class="au-chips"></div></div>
+                <div class="au-group au-in" role="group" aria-label="Eingabe"><svg data-icon="mic"></svg><div class="au-chips"></div></div>
+                <button class="au-gear" title="Anzeige bearbeiten" aria-label="Ein- und Ausgänge bearbeiten"><svg data-icon="settings"></svg></button>
               </section>
 
               <!-- Zeilen der Activities haengt main.ts hier ein (je eine Karte) -->
