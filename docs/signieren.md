@@ -12,9 +12,9 @@ unsigniert wie bisher.
 
 ## Was signiert wird
 
-1. die Kamera-DLL (`vcam/`), weil sie in `notch.exe` eingebettet ist und vom Windows-Frame-Server geladen wird
+1. die Kamera-DLL (`vcam/`), weil sie in `notch-bar.exe` eingebettet ist und vom Windows-Frame-Server geladen wird
    (`build.rs` übernimmt die signierte Fassung über `NOTCH_VCAM_DLL`),
-2. `notch.exe`, weil sie im Installer steckt,
+2. `notch-bar.exe`, weil sie im Installer steckt,
 3. der Installer `Notch_<version>_x64-setup.exe`; danach wird die Update-Signatur (`.sig`) neu berechnet.
 
 Jeder Schritt ist eine Signieranfrage an SignPath. Ist im Projekt eine manuelle Freigabe eingestellt, wartet der Lauf
@@ -38,7 +38,7 @@ Nicht signiert: der Deinstaller im Installer (baut NSIS selbst) und die Mac-App 
    - optional Variablen `SIGNPATH_PROJECT_SLUG`, `SIGNPATH_POLICY_SLUG`, `SIGNPATH_ARTIFACT_CONFIG`, falls die Slugs
      von den Vorgaben abweichen.
 4. Release wie gewohnt per Tag `v<version>` auslösen. Der letzte Schritt prüft mit `Get-AuthenticodeSignature`, dass
-   Installer, `notch.exe` und DLL gültig signiert sind, sonst entsteht kein Release.
+   Installer, `notch-bar.exe` und DLL gültig signiert sind, sonst entsteht kein Release.
 
 Die geänderte, signierte Kamera-DLL hat eine neue Kennung: beim ersten Einschalten der Kamera fragt Windows einmal nach
 Administratorrechten.

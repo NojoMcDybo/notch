@@ -125,7 +125,7 @@ pub fn installed() -> bool {
     ok
 }
 
-/// Einmalig mit Administratorrechten (`notch.exe --vcam-setup`): Quelle ablegen und fuer den Frame-Server eintragen
+/// Einmalig mit Administratorrechten (`notch-bar.exe --vcam-setup`): Quelle ablegen und fuer den Frame-Server eintragen
 pub fn system_install() -> Result<(), String> {
     let path = dll_path();
     let dir = path.parent().ok_or("Pfad")?;
@@ -299,13 +299,13 @@ mod tests {
     }
 
     /// Ende-zu-Ende am Rechner: Kamera einrichten, Bilder schreiben, ueber Media Foundation lesen.
-    /// `cargo test --lib vcam_ende -- --ignored --nocapture` (NOTCH_EXE = gebaute notch.exe fuer die Einrichtung)
+    /// `cargo test --lib vcam_ende -- --ignored --nocapture` (NOTCH_EXE = gebaute notch-bar.exe fuer die Einrichtung)
     #[test]
     #[ignore]
     fn vcam_ende() {
         if !installed() {
-            // das App-Programm (notch.exe) versteht --vcam-setup; Pfad ueber NOTCH_EXE
-            let exe = std::env::var("NOTCH_EXE").expect("NOTCH_EXE = Pfad zur gebauten notch.exe");
+            // das App-Programm (notch-bar.exe) versteht --vcam-setup; Pfad ueber NOTCH_EXE
+            let exe = std::env::var("NOTCH_EXE").expect("NOTCH_EXE = Pfad zur gebauten notch-bar.exe");
             elevate_setup(Path::new(&exe)).expect("Einrichtung");
         }
         start().expect("Kamera starten");

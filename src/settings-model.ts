@@ -35,11 +35,13 @@ export type CompactSettings = {
   folio: { flash: boolean; flashSec: number };
   /** Vollbild-Programm vorn: hide = weg; peek = weg, Maus an die Kante holt sie kurz raus;
    *  show = bleibt sichtbar, aber durchklickbar (Klicks gehen ans Programm) */
-  fullscreen: { mode: FullscreenMode };
+  fullscreen: { mode: FullscreenMode; /** League: Tab halten holt die Notch am Rand heraus */ tab: boolean };
   /** Windows: Karte beim Oeffnen des AirPods-Case (airpods.rs) */
   airpods: { card: boolean };
   /** Audio-Zeile (sonar.rs): Reihenfolge, Beschriftung und Sichtbarkeit der Aus- und Eingaenge; Reihenfolge = Listenreihenfolge */
   audio: { devices: AudioDev[] };
+  /** Spiel-Reiter: Programme im Aufraeum-Bereich; auto = beim Start von League aufraeumen, danach Wiederstart anbieten */
+  cleanup: CleanCfg;
   /** Live-Sport (sport.rs): Wettbewerbe, Lieblingsteams, wann die Notch aufklappt */
   sport: SportSettings;
   /** eigene Kuerzel (shortcuts.rs, gamepad.rs): Tastatur fuer den Sprachassistenten, Controller-Kombinationen */
@@ -127,9 +129,10 @@ export const DEFAULTS: CompactSettings = {
   timer: { expand: true },
   pulse: { boost: true, threshold: 140 },
   folio: { flash: true, flashSec: 2 },
-  fullscreen: { mode: "hide" },
+  fullscreen: { mode: "hide", tab: true },
   airpods: { card: true },
   audio: { devices: [] },
+  cleanup: { items: [], auto: false, last: { at: 0, items: [] } },
   sport: { on: true, leagues: ["bl1", "dfbteam"], teams: [], scope: "all", expand: "goals", center: true, pitch: true, fullscreen: true },
   share: { on: false, name: "", folder: "", trusted: [], pmd3: "" },
   voice: { engine: "openai", openaiModel: "mini", claudeModel: "haiku", wake: false },
@@ -143,6 +146,11 @@ const num = (v: unknown, lo: number, hi: number, d: number) => {
   const n = Number(v);
   return Number.isFinite(n) ? Math.min(hi, Math.max(lo, n)) : d;
 };
+/** Programm im Aufraeum-Bereich (cleanup.ts) */
+export type CleanCfg = { items: CleanItem[]; auto: boolean; last: CleanLast };
+export type CleanItem = { exe: string; name: string };
+/** zuletzt beendete Programme mit Zeitpunkt und Pfad zum Wiederstart (bleibt auch nach dem Wiederstart gemerkt) */
+export type CleanLast = { at: number; items: (CleanItem & { path: string })[] };
 export type AudioDev = { id: string; name: string; label: string; out: boolean; hidden: boolean };
 function audioDevs(v: unknown): AudioDev[] {
   const seen = new Set<string>();
@@ -154,6 +162,23 @@ function audioDevs(v: unknown): AudioDev[] {
     out.push({ id: d.id, name: String(d.name ?? "").slice(0, 80), label: String(d.label ?? "").slice(0, 24), out: d.out !== false, hidden: d.hidden === true });
   }
   return out.slice(0, 60);
+}
+function cleanLast(v: unknown): CleanLast {
+  const o = obj(v);
+  const items = cleanItems(o.items).map((i, n) => ({ ...i, path: String(obj((o.items as unknown[])[n]).path ?? "").slice(0, 400) }));
+  return { at: typeof o.at === "number" && Number.isFinite(o.at) ? o.at : 0, items: items.filter((i) => i.path) };
+}
+function cleanItems(v: unknown): CleanItem[] {
+  const seen = new Set<string>();
+  const out: CleanItem[] = [];
+  for (const x of Array.isArray(v) ? v : []) {
+    const d = obj(x);
+    const exe = typeof d.exe === "string" ? d.exe.toLowerCase().slice(0, 120) : "";
+    if (!exe.endsWith(".exe") || seen.has(exe)) continue;
+    seen.add(exe);
+    out.push({ exe, name: String(d.name ?? exe).slice(0, 40) });
+  }
+  return out.slice(0, 40);
 }
 const bool = (v: unknown, d: boolean) => (typeof v === "boolean" ? v : d);
 const obj = (v: unknown): Record<string, unknown> => (v && typeof v === "object" ? (v as Record<string, unknown>) : {});
@@ -184,10 +209,11 @@ export function normalize(raw: unknown): CompactSettings {
     timer: { expand: bool(t.expand, DEFAULTS.timer.expand) },
     pulse: { boost: bool(p.boost, DEFAULTS.pulse.boost), threshold: Math.round(num(p.threshold, 60, 220, DEFAULTS.pulse.threshold)) },
     folio: { flash: bool(f.flash, DEFAULTS.folio.flash), flashSec: num(f.flashSec, 0.5, 8, DEFAULTS.folio.flashSec) },
-    fullscreen: { mode: FULLSCREEN_MODES.includes(fs.mode as FullscreenMode) ? (fs.mode as FullscreenMode) : DEFAULTS.fullscreen.mode },
+    fullscreen: { mode: FULLSCREEN_MODES.includes(fs.mode as FullscreenMode) ? (fs.mode as FullscreenMode) : DEFAULTS.fullscreen.mode, tab: bool(fs.tab, DEFAULTS.fullscreen.tab) },
     sport: sport(sp),
     airpods: { card: bool(obj(r.airpods).card, true) },
     audio: { devices: audioDevs(obj(r.audio).devices) },
+    cleanup: { items: cleanItems(obj(r.cleanup).items), auto: bool(obj(r.cleanup).auto, false), last: cleanLast(obj(r.cleanup).last) },
     shortcuts: shortcuts(obj(r.shortcuts)),
     voice: {
       engine: vo.engine === "claude" ? "claude" : "openai",

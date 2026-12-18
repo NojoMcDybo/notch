@@ -1,5 +1,5 @@
 //! Mit Windows starten: Eintrag „Notch“ unter HKCU\…\CurrentVersion\Run (nur dieses Benutzerkonto, ohne
-//! Adminrechte, wie „Beim Anmelden starten“ anderer Programme). Zeigt auf die gerade laufende notch.exe.
+//! Adminrechte, wie „Beim Anmelden starten“ anderer Programme). Zeigt auf die gerade laufende notch-bar.exe.
 
 use windows::core::{w, PCWSTR};
 use windows::Win32::System::Registry::{
@@ -13,6 +13,24 @@ const NAME: PCWSTR = w!("Notch");
 fn open(access: windows::Win32::System::Registry::REG_SAM_FLAGS) -> Option<HKEY> {
     let mut k = HKEY::default();
     unsafe { RegOpenKeyExW(HKEY_CURRENT_USER, RUN, Some(0), access, &mut k) }.is_ok().then_some(k)
+}
+
+/// Nach der Umbenennung (notch.exe -> notch-bar.exe) zeigt ein alter Eintrag ins Leere: auf die laufende Datei umstellen
+pub fn migrate() {
+    let Some(k) = open(KEY_READ | KEY_SET_VALUE) else { return };
+    let mut buf = [0u16; 1024];
+    let mut len = (buf.len() * 2) as u32;
+    let ok = unsafe { RegQueryValueExW(k, NAME, None, None, Some(buf.as_mut_ptr() as *mut u8), Some(&mut len)) }.is_ok();
+    unsafe {
+        let _ = RegCloseKey(k);
+    }
+    if !ok {
+        return;
+    }
+    let cur = String::from_utf16_lossy(&buf[..(len as usize / 2).min(buf.len())]).trim_end_matches('\0').to_lowercase();
+    if cur.ends_with("\\notch.exe\"") || cur.ends_with("\\notch.exe") {
+        let _ = autostart_set(true);
+    }
 }
 
 #[tauri::command]

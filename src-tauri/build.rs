@@ -5,7 +5,7 @@ fn main() {
         println!("cargo:rustc-link-arg=-Wl,-weak_framework,CoreAudio");
     }
     // Windows: die virtuelle Kamera (vcam/, laeuft im Windows-Frame-Server) wird als eigenes Paket gebaut und in
-    // notch.exe eingebettet (vcam.rs legt sie beim Einschalten der iPhone-Kamera ab)
+    // notch-bar.exe eingebettet (vcam.rs legt sie beim Einschalten der iPhone-Kamera ab)
     println!("cargo:rerun-if-changed=vcam/src");
     println!("cargo:rerun-if-changed=vcam/Cargo.toml");
     // Release mit Signatur: die Action baut und signiert die DLL vorher und gibt sie hier herein (NOTCH_VCAM_DLL),

@@ -39,7 +39,7 @@ export class AudioRow {
     private prefs: () => AudioDev[],
     private save: (devs: AudioDev[]) => void,
     private resize: () => void,
-    private sonos: () => void,
+    private sonos: (open?: boolean) => void,
     private after: () => void = () => {},
   ) {
     this.outs = root.querySelector(".au-out .au-chips")!;
@@ -71,7 +71,7 @@ export class AudioRow {
   }
 
   // ---- Schalten ----
-  private async run(cmd: string, args: { id: string }, el: HTMLElement, group: HTMLElement) {
+  private async run(cmd: string, args: { id: string }, el: HTMLElement, group: HTMLElement, kind = "") {
     const t = ++this.token;
     // sofort: dieser Knopf an, die anderen der Gruppe aus
     group.querySelectorAll(".au-chip").forEach((c) => { c.classList.remove("on"); c.setAttribute("aria-pressed", "false"); });
@@ -92,6 +92,8 @@ export class AudioRow {
       if (again) { again.title = failed; again.classList.add("nope"); }
     }
     this.after(); // die Lautstaerke gehoert jetzt zum neuen Geraet
+    // Sonos gewaehlt: die Karte geht von selbst auf (Bluetooth/WLAN, Lautstaerke je Box)
+    if (!failed && cmd === "sonar_output" && kind === "sonos") this.sonos(true);
   }
 
   // ---- Bearbeiten ----
@@ -186,7 +188,7 @@ export class AudioRow {
           c.addEventListener("click", (e) => { e.stopPropagation(); this.sonos(); });
           b.append(c);
         }
-        const go = () => { if (!b.classList.contains("on")) void this.run(cmd, { id: d.id }, b, box); };
+        const go = () => { if (!b.classList.contains("on")) void this.run(cmd, { id: d.id }, b, box, d.kind); };
         b.addEventListener("click", go);
         b.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); go(); } });
       }

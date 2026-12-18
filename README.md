@@ -375,7 +375,7 @@ Geht das Case deiner gekoppelten AirPods in der Nähe auf, tropft eine Karte mit
 
 ## Updates
 
-Notch prüft 20 s nach dem Start und danach alle 6 h, ob es auf GitHub eine neue Version gibt (Tray oder Einstellungen › App › **Nach Updates suchen** prüft sofort). **Mit Windows starten** (Einstellungen › App) trägt die laufende `notch.exe` unter `HKCU\Software\Microsoft\Windows\CurrentVersion\Run` ein (`src-tauri/src/autostart.rs`, ohne Adminrechte). Gibt es eine, erscheint in der Notch „Update verfügbar“ mit **Installieren** / **Später**; installiert wird nur nach Klick und nur, wenn das Update mit dem Schlüssel aus `tauri.conf.json` (`plugins.updater.pubkey`) signiert ist.
+Notch prüft 20 s nach dem Start und danach alle 6 h, ob es auf GitHub eine neue Version gibt (Tray oder Einstellungen › App › **Nach Updates suchen** prüft sofort). **Mit Windows starten** (Einstellungen › App) trägt die laufende `notch-bar.exe` unter `HKCU\Software\Microsoft\Windows\CurrentVersion\Run` ein (`src-tauri/src/autostart.rs`, ohne Adminrechte). Gibt es eine, erscheint in der Notch „Update verfügbar“ mit **Installieren** / **Später**; installiert wird nur nach Klick und nur, wenn das Update mit dem Schlüssel aus `tauri.conf.json` (`plugins.updater.pubkey`) signiert ist.
 
 Neue Version veröffentlichen: Version in `package.json`, `src-tauri/Cargo.toml` und `src-tauri/tauri.conf.json` anheben, committen, Tag `v<version>` pushen. Der Workflow `.github/workflows/release.yml` baut, signiert (Secret `TAURI_SIGNING_PRIVATE_KEY`) und lädt Installer und `latest.json` ins Release. Der private Schlüssel liegt lokal in `%USERPROFILE%\.tauri\nojo-updater.key` und gehört nie ins Repo.
 

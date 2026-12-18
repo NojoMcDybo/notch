@@ -1,9 +1,14 @@
 [package]
 name = "notch"
-version = "0.3.13"
+version = "0.3.14"
 description = "Notch - Dynamic-Island-artige Infoanzeige fuer Windows und macOS"
 authors = ["Nojo"]
 edition = "2021"
+
+# Programmname weicht vom Paketnamen ab: Overwolf (Outplayed) kennt ein Spiel namens notch.exe und startete bei jedem Start die Aufnahme
+[[bin]]
+name = "notch-bar"
+path = "src/main.rs"
 
 [lib]
 name = "notch_lib"

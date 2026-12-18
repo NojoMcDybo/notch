@@ -656,7 +656,9 @@ function renderDock() {
     seg.append(b);
   }
   field.append(seg, el("small", "", FULLSCREEN_TEXT[s.fullscreen.mode][1]));
-  q(".dock-options").replaceChildren(field);
+  const tab = optToggle("In League: Tab halten holt die Notch am Rand heraus (Scoreboard bleibt frei)", () => s.fullscreen.tab, (v) => { s.fullscreen.tab = v; });
+  const auto = optToggle("Beim Start von League automatisch aufräumen (Programme aus dem Reiter Spiel); danach Wiederstart anbieten", () => s.cleanup.auto, (v) => { s.cleanup.auto = v; });
+  q(".dock-options").replaceChildren(field, tab, auto);
   setSeg("button[data-fsmode]", (b) => b.dataset.fsmode === s.fullscreen.mode);
 }
 

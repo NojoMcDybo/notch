@@ -37,6 +37,20 @@ pub fn lbutton_down() -> bool {
     unsafe { (GetAsyncKeyState(VK_LBUTTON.0 as i32) as u16 & 0x8000) != 0 }
 }
 
+/// Taste (virtueller Tastencode) gerade gedrueckt? Nur abgefragt, nichts abgefangen oder verschickt.
+pub fn key_down(vk: i32) -> bool {
+    unsafe { (GetAsyncKeyState(vk) as u16 & 0x8000) != 0 }
+}
+
+/// Programmname (klein, ohne Pfad) des Vordergrundfensters, z. B. "league of legends.exe"
+pub fn foreground_exe() -> String {
+    unsafe {
+        let mut pid = 0u32;
+        GetWindowThreadProcessId(GetForegroundWindow(), Some(&mut pid));
+        process_path(pid).and_then(|p| p.rsplit('\\').next().map(str::to_lowercase)).unwrap_or_default()
+    }
+}
+
 /// Cursor in physischen Bildschirmpixeln.
 pub fn cursor() -> Option<(i32, i32)> {
     let mut p = POINT::default();

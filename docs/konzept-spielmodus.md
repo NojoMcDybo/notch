@@ -234,3 +234,13 @@ Dazwischen laufen die offenen Punkte aus der Überarbeitung (Leerlauf-Last, Prax
   keine Eigenschaft der Notch-Fenster. Lösungen: (a) in Outplayed/Overwolf dieses Spiel abschalten, oder (b) die
   Programmdatei umbenennen (z. B. `notch-bar.exe`). (b) berührt Installer, Signatur-Ablauf (SignPath),
   Autostart-Eintrag und Update; deshalb nur als eigener, geplanter Schritt.
+
+## Umgesetzt am 18.12. (Branch `ueberarbeitung`, uncommittet)
+
+- **Outplayed:** Programmdatei heißt jetzt `notch-bar.exe` (Cargo `[[bin]]`, `mainBinaryName`, release.yml, SignPath-Konfiguration, Doku, Autostart-Migration vom alten Pfad). Ungeprüft: CI-Lauf, Installer-Update über eine bestehende Installation, SignPath mit dem neuen Dateinamen; ein alter `notch.exe` im Installationsordner bleibt liegen, bis der Installer ihn ersetzt.
+- **Tab in League:** `fullscreen.tab` (Standard an): Tab halten holt die Notch am Rand heraus, solange League vorn ist (`TAB_HELD`, Ereignis `tab-held`). Ungeprüft im echten Spiel.
+- **Aufräum-Bereich:** neuer Reiter „Spiel“ (`cleanup.rs`, `cleanup.ts`). Links läuft, rechts liegt der Bereich (Ziehen oder Klick), „n beenden“ schließt höflich, dann hart; danach „wieder starten“. Geschützt: Windows, Riot/Anti-Cheat, Sonar, Notch, diese Arbeitsumgebung (`claude.exe`, Terminal, Editor). Gespeichert in `settings.cleanup.items`.
+- **Automatisch:** `cleanup.auto` (Standard aus): beim Start von League aufräumen, am Ende Wiederstart anbieten (nicht automatisch).
+- **Sonos-Karte** öffnet sich, sobald eine Sonos-Ausgabe in der Audio-Zeile gewählt wird.
+- **Assistent:** Werkzeuge `programm_beenden` (mit Bestätigung), `aufraeumen`, `spielmodus`, `audio_ausgabe`, `mikro_waehlen`, `frage_claude` (Sonnet, mit `tief` Opus; braucht den Claude-Schlüssel).
+- **Nicht gebaut:** Sonar-Szene „Beides“ (Monitoring-Pfad der Sonar-API nicht geprüft), einheitliche Silhouette statt Ohren (Abschnitt 5: erst Fehlerbild mit Screenshots), zweite Randleiste, Freefall einbetten, lokale Computer-Use-Modelle.

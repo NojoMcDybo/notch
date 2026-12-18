@@ -48,6 +48,15 @@ pub fn lbutton_down() -> bool {
     objc2_app_kit::NSEvent::pressedMouseButtons() & 1 != 0
 }
 
+/// Tastenabfrage gibt es nur unter Windows
+pub fn key_down(_vk: i32) -> bool {
+    false
+}
+
+pub fn foreground_exe() -> String {
+    String::new()
+}
+
 /// Ein Fenster aus CGWindowList (Koordinaten in Punkten, Ursprung oben links am Hauptbildschirm)
 pub struct Info {
     pub pid: isize,

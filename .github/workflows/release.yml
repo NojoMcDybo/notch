@@ -44,9 +44,9 @@ jobs:
         # in Anfuehrungszeichen: ein Doppelpunkt am Zeilenende waere fuer YAML ein Schluessel
         run: 'cargo test --lib --manifest-path src-tauri/Cargo.toml cam::'
 
-      # Code-Signatur (SignPath Foundation), damit die Intelligente App-Steuerung von Windows Installer, notch.exe und
+      # Code-Signatur (SignPath Foundation), damit die Intelligente App-Steuerung von Windows Installer, notch-bar.exe und
       # die Kamera-DLL zulaesst. Aktiv, sobald das Secret SIGNPATH_API_TOKEN gesetzt ist; sonst unsigniert wie bisher.
-      # Reihenfolge: DLL (steckt in notch.exe) -> notch.exe (steckt im Installer) -> Installer. Einrichtung: docs/signieren.md
+      # Reihenfolge: DLL (steckt in notch-bar.exe) -> notch-bar.exe (steckt im Installer) -> Installer. Einrichtung: docs/signieren.md
       - name: Signieren aktiv?
         id: sign
         env:
@@ -92,22 +92,22 @@ jobs:
           wait-for-completion-timeout-in-seconds: 3600
           output-artifact-directory: signing/dll-signed
 
-      # 2) notch.exe mit der signierten DLL
-      - name: notch.exe bauen
+      # 2) notch-bar.exe mit der signierten DLL
+      - name: notch-bar.exe bauen
         if: steps.sign.outputs.on == 'true'
         run: |
           $env:NOTCH_VCAM_DLL = (Resolve-Path signing/dll-signed/notch_vcam.dll).Path
           npx tauri build --no-bundle
           New-Item -ItemType Directory -Force signing/exe | Out-Null
-          Copy-Item src-tauri/target/release/notch.exe signing/exe/
-      - name: notch.exe hochladen
+          Copy-Item src-tauri/target/release/notch-bar.exe signing/exe/
+      - name: notch-bar.exe hochladen
         if: steps.sign.outputs.on == 'true'
         id: up-exe
         uses: actions/upload-artifact@v4
         with:
           name: unsigned-exe
           path: signing/exe
-      - name: notch.exe signieren
+      - name: notch-bar.exe signieren
         if: steps.sign.outputs.on == 'true'
         uses: signpath/github-action-submit-signing-request@v1
         with:
@@ -121,11 +121,11 @@ jobs:
           wait-for-completion-timeout-in-seconds: 3600
           output-artifact-directory: signing/exe-signed
 
-      # 3) Installer aus der signierten notch.exe
+      # 3) Installer aus der signierten notch-bar.exe
       - name: Installer verpacken
         if: steps.sign.outputs.on == 'true'
         run: |
-          Copy-Item signing/exe-signed/notch.exe src-tauri/target/release/notch.exe -Force
+          Copy-Item signing/exe-signed/notch-bar.exe src-tauri/target/release/notch-bar.exe -Force
           npx tauri bundle --bundles nsis
           New-Item -ItemType Directory -Force signing/setup | Out-Null
           Copy-Item src-tauri/target/release/bundle/nsis/*-setup.exe signing/setup/
@@ -163,7 +163,7 @@ jobs:
           # direkt ueber node statt npx, damit das leere Passwort als leeres Argument ankommt
           node node_modules/@tauri-apps/cli/tauri.js signer sign --private-key "$env:TAURI_SIGNING_PRIVATE_KEY" --password "" $dest
           if (-not (Test-Path "$dest.sig")) { throw "Update-Signatur fehlt" }
-          foreach ($f in @($dest, 'src-tauri/target/release/notch.exe', 'signing/dll-signed/notch_vcam.dll')) {
+          foreach ($f in @($dest, 'src-tauri/target/release/notch-bar.exe', 'signing/dll-signed/notch_vcam.dll')) {
             $s = Get-AuthenticodeSignature $f
             Write-Host "$f : $($s.Status) ($($s.SignerCertificate.Subject))"
             if ($s.Status -ne 'Valid') { throw "$f ist nicht gueltig signiert: $($s.StatusMessage)" }

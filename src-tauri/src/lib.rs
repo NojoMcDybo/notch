@@ -40,6 +40,7 @@ mod media;
 mod music_style;
 mod open;
 mod share;
+mod cleanup;
 mod sonar;
 #[cfg(windows)]
 mod sonos;
@@ -106,7 +107,15 @@ fn set_hit_rect(rect: Rect, bubble: Option<Rect>, card: Option<Rect>, keep: Opti
 
 /// Einstellung "Im Vollbild: Am Rand einblenden" (compact.fullscreen.mode == "peek", Schema im Frontend)
 pub(crate) fn peek_enabled() -> bool {
-    settings_value("/fullscreen/mode").and_then(|v| v.as_str().map(|m| m == "peek")).unwrap_or(false)
+    TAB_HELD.load(Ordering::Relaxed) || settings_value("/fullscreen/mode").and_then(|v| v.as_str().map(|m| m == "peek")).unwrap_or(false)
+}
+
+/// Tab wird in League gehalten (Scoreboard): die Notch verhaelt sich dann wie im Modus "Am Rand"
+static TAB_HELD: AtomicBool = AtomicBool::new(false);
+
+/// Einstellung "Bei Tab in League am Rand erreichbar" (standardmaessig an)
+fn tab_enabled() -> bool {
+    settings_value("/fullscreen/tab").and_then(|v| v.as_bool()).unwrap_or(true)
 }
 
 /// Ein Wert aus den Einstellungen (Schema im Frontend), z. B. "/music/react"
@@ -446,6 +455,8 @@ fn spawn_pointer(w: WebviewWindow, hwnd: isize) {
         let mut click_prev = false;
         let mut lbutton_prev = false;
         let mut fs_prev = false;
+        let mut league_fg = false;
+        let mut tab_prev = false;
         let mut peek = false;
         let mut away_since: Option<std::time::Instant> = None;
         let mut tick: u32 = 0;
@@ -469,6 +480,7 @@ fn spawn_pointer(w: WebviewWindow, hwnd: isize) {
                 last_fg = fg;
             }
             if tick % 15 == 0 {
+                league_fg = win::foreground_exe() == "league of legends.exe";
                 let fs = win::fullscreen_foreground(geo.mon);
                 if fs != fs_prev {
                     fs_prev = fs;
@@ -480,6 +492,13 @@ fn spawn_pointer(w: WebviewWindow, hwnd: isize) {
                         let _ = w.emit("peek", false);
                     }
                 }
+            }
+            // Tab in League: nur abfragen, ob die Taste unten ist (nichts abfangen, nichts ins Spiel schicken)
+            let tab = league_fg && fs_prev && tab_enabled() && win::key_down(0x09);
+            if tab != tab_prev {
+                tab_prev = tab;
+                TAB_HELD.store(tab, Ordering::Relaxed);
+                let _ = w.emit("tab-held", tab);
             }
             if REPLACE.swap(false, Ordering::Relaxed) {
                 if let Some(g) = place(&w, None) {
@@ -585,7 +604,7 @@ fn mac_overlay(app: &mut tauri::App, w: &WebviewWindow) {
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
-/// `notch.exe --vcam-setup` (mit Administratorrechten gestartet): Rueckgabe = Exitcode
+/// `notch-bar.exe --vcam-setup` (mit Administratorrechten gestartet): Rueckgabe = Exitcode
 pub fn vcam_setup() -> i32 {
     #[cfg(windows)]
     {
@@ -727,6 +746,9 @@ pub fn run() {
             sonar::sonar_state,
             sonar::sonar_output,
             sonar::sonar_mic,
+            cleanup::cleanup_running,
+            cleanup::cleanup_close,
+            cleanup::cleanup_start,
             sonar::sonos_rooms,
             sonar::sonos_group,
             sonar::sonos_set,
@@ -789,6 +811,10 @@ pub fn run() {
             laya::spawn(app.handle().clone());
             screen::spawn();
             audio::spawn_meter(app.handle().clone());
+            #[cfg(windows)]
+            cleanup::spawn_game_watch(app.handle().clone());
+            #[cfg(windows)]
+            autostart::migrate();
             spawn_pointer(w, hwnd);
             clipboard::spawn(app.handle().clone());
             update::spawn(app.handle().clone());

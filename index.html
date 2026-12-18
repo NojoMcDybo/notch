@@ -50,6 +50,10 @@
             <button class="tab" data-view="timer" title="Timer">
               <svg data-icon="timer"></svg>
             </button>
+            <button class="tab" data-view="game" title="Spiel: Programme aufräumen">
+              <svg data-icon="apps"></svg>
+              <b class="badge" hidden></b>
+            </button>
             <span class="spacer"></span>
             <button class="icon-btn share-btn" title="iPhone: QR-Code zum Senden und Empfangen" hidden>
               <svg data-icon="phone"></svg>
@@ -159,6 +163,19 @@
 
             <!-- weggeklickte Karten zurueckholen (cards.ts) -->
             <button class="cards-add" title="Ausgeblendete Karten zurückholen" hidden><svg data-icon="plus"></svg></button>
+          </div>
+
+          <!-- Spiel: Aufraeum-Bereich (cleanup.ts) -->
+          <div class="view v-game">
+            <div class="cl">
+              <div class="cl-head"><h4>Beim Spielen beenden</h4><span class="cl-count"></span></div>
+              <div class="cl-pills" role="group" aria-label="Programme"></div>
+              <button class="cl-go"><i class="cl-fill"></i><span class="cl-ico"></span><span class="cl-go-t"></span></button>
+              <div class="cl-last" hidden>
+                <span class="cl-last-t"></span>
+                <button class="cl-back"><span class="cl-ico"></span><span>Wieder starten</span></button>
+              </div>
+            </div>
           </div>
 
           <!-- Ablage -->

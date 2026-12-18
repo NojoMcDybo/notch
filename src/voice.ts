@@ -60,6 +60,7 @@ Aufgaben in Programmen (z. B. in Spotify einen Song suchen und abspielen, im Lea
 Gedaechtnis und Vorhersage: Unten steht, was du dir gemerkt hast (Ablaeufe, Discord-Kanaele; zuerst genannt = zuletzt genutzt). Fehlen Angaben (welche Playlist, welcher Kanal, welcher Server, welches Spiel), nimm das Wahrscheinlichste daraus und frag nicht nach. Nennt er einen Ablauf ("Zocken", "Gaming-Abend" …), fuehre alle Schritte darin aus. Beschreibt er eine Kombination und sagt "merk dir das (als …)", "immer wenn …" oder "standardmaessig …", speichere sie mit merken (gleicher Name ueberschreibt). Discord-Sprachkanal: discord_sprachkanal; Server und Kanal lernt das Werkzeug selbst.
 Lernen: Erkennst du eine Seite oder ein Programm nicht, oder zeigt/erklaert er dir etwas ("das hier ist meine Uni-Seite", "merk dir diese Seite als Mensa", "mit Zocken-Programm meine ich Steam", "nein, ich meine …"), nutze lernen: art seite (ohne ziel = die gerade im Browser offene Seite) oder programm (ziel = Programmname). Danach reicht der eigene Name.
 League of Legends: Will er spielen ("starte League", "lass zocken", "eine Runde"), nutze lol_runde (ohne Modus = zuletzt gespielter); das sucht und nimmt das Spiel an, sobald eins gefunden ist. programm_starten nur, wenn er ausdruecklich nur den Client will.
+Programme beenden (programm_beenden, immer erst bestaetigen lassen), den Aufraeum-Bereich leeren (aufraeumen, spielmodus), Ton-Ausgabe und Mikrofon wechseln (audio_ausgabe, mikro_waehlen). Schwere Fragen, die Nachdenken brauchen, gibst du mit frage_claude weiter und liest die Antwort kurz vor.
 Nutze die Werkzeuge, statt zu behaupten, du haettest etwas getan. Wenn etwas wirklich unklar ist, frag kurz nach.
 Blutzuckerwerte in der Notch stammen aktuell aus einer Demo: nenne sie nie als echte Messung und gib keine Therapie- oder Dosierungsempfehlungen.`;
 
@@ -208,6 +209,44 @@ export const TOOLS = [
     name: "pomodoro_starten",
     description: "Einen Pomodoro starten: Fokus und Pause im Wechsel. Ohne Angaben 25 Minuten Fokus, 5 Minuten Pause.",
     parameters: { type: "object", properties: { fokus_minuten: { type: "number" }, pause_minuten: { type: "number" } } },
+  },
+  {
+    type: "function",
+    name: "programm_beenden",
+    description:
+      "Ein laufendes Programm beenden (z. B. WhatsApp, Discord). Erst ohne bestaetigt aufrufen: kommt bestaetigung_noetig zurueck, frag kurz, ob er sicher ist (ungespeicherte Arbeit geht verloren), und rufe erst nach seinem Ja mit bestaetigt true erneut auf. Windows-Dienste, Anti-Cheat, League und diese Notch lassen sich nicht beenden.",
+    parameters: { type: "object", properties: { name: { type: "string" }, bestaetigt: { type: "boolean" } }, required: ["name"] },
+  },
+  {
+    type: "function",
+    name: "aufraeumen",
+    description: "Alle Programme beenden, die er im Aufraeum-Bereich (Reiter Spiel) abgelegt hat. Dafuer ist kein Nachfragen noetig, er hat sie selbst gewaehlt.",
+    parameters: { type: "object", properties: {} },
+  },
+  {
+    type: "function",
+    name: "spielmodus",
+    description: "Spielmodus: aktion an = Programme aus dem Aufraeum-Bereich beenden; aus = die zuletzt beendeten Programme wieder starten.",
+    parameters: { type: "object", properties: { aktion: { type: "string", enum: ["an", "aus"] } }, required: ["aktion"] },
+  },
+  {
+    type: "function",
+    name: "audio_ausgabe",
+    description: "Ton-Ausgabe umschalten (Spiel, Medien, Aux und Chat zusammen), z. B. Kopfhoerer, Sonos, Arctis, AirPods. Ohne ziel kommt die Liste der verfuegbaren Ausgaenge zurueck.",
+    parameters: { type: "object", properties: { ziel: { type: "string" } } },
+  },
+  {
+    type: "function",
+    name: "mikro_waehlen",
+    description: "Mikrofon umschalten (Eingabegeraet). Ohne ziel kommt die Liste der verfuegbaren Mikrofone zurueck.",
+    parameters: { type: "object", properties: { ziel: { type: "string" } } },
+  },
+  {
+    type: "function",
+    name: "frage_claude",
+    description:
+      "Schwierige Fragen oder Aufgaben, die Nachdenken oder mehrere Schritte brauchen (Planen, Erklaeren, Rechnen, Code, Abwaegen), an Claude geben. Gib die Frage vollstaendig mit allem noetigen Zusammenhang; die Antwort liest du kurz und gesprochen vor. tief true nur bei wirklich schwerem Denken.",
+    parameters: { type: "object", properties: { frage: { type: "string" }, tief: { type: "boolean" } }, required: ["frage"] },
   },
   {
     type: "function",

@@ -65,10 +65,10 @@ Windows 11); Teams, Zoom, Chrome und die Kamera-App sehen eine normale Webcam.
   `--vcam-setup` und Windows fragt nach Administratorrechten. Der Schritt legt `C:\Program Files\Notch\vcam\notch_vcam-r<Kennung>.dll` ab
   (nur für Administratoren beschreibbar), trägt `HKLM\Software\Classes\CLSID\{7C0C9B3E-5A1D-4F6B-9E47-2D6A1B8C3F10}\InprocServer32`
   ein und gibt `%PUBLIC%\Notch` für den Dienst und Benutzer frei. Die Kennung ist eine Prüfsumme der DLL (`build.rs`);
-  ändert sich die Quelle, fragt Windows noch einmal. **Sicherheit:** die Abfrage startet die `notch.exe` aus dem Benutzerordner
+  ändert sich die Quelle, fragt Windows noch einmal. **Sicherheit:** die Abfrage startet die `notch-bar.exe` aus dem Benutzerordner
   (für Benutzerprozesse beschreibbar); wer sie austauscht, bekommt bei Bestätigung Administratorrechte. Bekannte Grenze,
   nicht behoben (Abhilfe: Notch signieren oder per Installer nach Programme legen).
-- **Quelle (`vcam/`):** eigenes Paket, wird von `build.rs` mit eigenem Zielordner gebaut und in `notch.exe` eingebettet.
+- **Quelle (`vcam/`):** eigenes Paket, wird von `build.rs` mit eigenem Zielordner gebaut und in `notch-bar.exe` eingebettet.
   Im Dienst gibt es kein Protokoll (nur mit `--features log` beim Fehlersuchen) und die Bilddatei darf keine Verknüpfung sein.
 - **Grenzen:** Safari muss im Vordergrund bleiben und der Bildschirm an (Wake Lock hilft). Quer halten; Hochkant wird mittig
   beschnitten. Die iPhone-Seite (Kamerazugriff, Zertifikat-Ausnahme, Bildrate)
@@ -82,7 +82,7 @@ Windows 11); Teams, Zoom, Chrome und die Kamera-App sehen eine normale Webcam.
 ```
 cargo test --lib                                   # Protokoll, Farbumrechnung, Seitenplatzhalter
 cargo test --manifest-path vcam/Cargo.toml         # Quelle: letztes Bild halten, Platzhalter nach 5 s
-cargo test --lib vcam::tests::vcam_ende -- --ignored --nocapture   # virtuelle Kamera Ende zu Ende (NOTCH_EXE = gebaute notch.exe)
+cargo test --lib vcam::tests::vcam_ende -- --ignored --nocapture   # virtuelle Kamera Ende zu Ende (NOTCH_EXE = gebaute notch-bar.exe)
 ```
 
 ## Herkunft und Abhängigkeiten
