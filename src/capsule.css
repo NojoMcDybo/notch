@@ -1,0 +1,67 @@
+/* Mitteilungen unter der Notch (capsule.ts). Grundeinheit 4 px: Hoehe 56, Bild 36, Rand 10, Radius 28. */
+.feld {
+  position: fixed; z-index: 0; left: var(--hx); top: var(--hy); width: var(--hw); height: var(--hh); border-radius: 11px;
+  background: #000; overflow: hidden; visibility: hidden; contain: layout paint;
+  transition: left 0.5s var(--settle), top 0.5s var(--settle), width 0.5s var(--settle), height 0.5s var(--settle), border-radius 0.5s var(--settle), visibility 0s 0.5s;
+}
+.feld.out {
+  visibility: visible; left: var(--x); top: var(--y); width: 320px; height: var(--fh); border-radius: 28px;
+  transition: left 0.7s var(--spring), top 0.7s var(--spring), width 0.7s var(--spring), height 0.7s var(--spring), border-radius 0.6s var(--settle);
+}
+/* steht schon: nur noch in der Hoehe wachsen und der Notch folgen */
+.feld.out.da { transition: left var(--tw), top var(--th), width 0.52s var(--calm), height 0.5s var(--settle), border-radius 0.5s var(--settle); }
+.feld.auf { border-radius: 34px; }
+.feld.link { cursor: pointer; }
+.feld.link button { cursor: pointer; }
+
+.fe-in { position: absolute; left: 0; top: 0; width: 320px; opacity: 0; transition: opacity 0.1s; }
+.feld.out .fe-in { opacity: 1; transition: opacity 0.22s 0.34s; }
+.feld.out.da .fe-in { transition: opacity 0.2s; }
+.fe-kopf { height: 56px; padding: 0 18px 0 10px; display: grid; grid-template-columns: 36px minmax(0, 1fr) auto; gap: 12px; align-items: center; }
+.fe-bild { width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; font-weight: 700; color: #fff; background: var(--c); overflow: hidden; }
+.fe-bild:has(.icon, .crest, .tk-i) { background: none; overflow: visible; }
+.fe-bild .icon { --accent: var(--c); width: 36px; height: 36px; font-size: 17px; }
+.fe-bild .icon.pic { width: auto; max-width: 36px; }
+.fe-bild .crest { width: 34px; height: 34px; }
+.fe-bild .crest.mono { font-size: 12px; }
+.fe-bild .tk-i { width: 36px; height: 36px; display: grid; place-items: center; border-radius: 50%; font-size: 17px; color: var(--c); background: color-mix(in srgb, var(--c) 22%, transparent); }
+.fe-bild .tk-i svg { width: 22px; height: 22px; }
+.fe-bild .tk-i.k-yellow::before, .fe-bild .tk-i.k-red::before { width: 12px; height: 17px; }
+.fe-txt > * { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fe-txt b { font-size: 14px; line-height: 18px; font-weight: 600; transform-origin: 0 50%; transition: transform 0.42s var(--calm); }
+.fe-txt span { line-height: 17px; color: var(--fg2); transition: opacity 0.15s, transform 0.42s var(--calm); }
+.fe-txt span:empty { display: none; }
+.fe-app { align-self: start; margin-top: 11px; font-size: 11px; line-height: 18px; color: var(--fg2); }
+.fe-stand { font-size: 20px; font-weight: 700; font-variant-numeric: tabular-nums; }
+
+/* beim Zeigen: ganzer Text statt Auslassung, Torschuetzen, Knoepfe */
+.fe-voll { position: absolute; left: 16px; right: 16px; top: 56px; opacity: 0; transform: translateY(-8px); pointer-events: none; transition: opacity 0.12s, transform 0.2s; }
+.feld.auf .fe-voll { opacity: 1; transform: none; pointer-events: auto; transition: opacity 0.22s 0.1s, transform 0.5s 0.06s var(--settle); }
+.feld.auf.text .fe-txt b { transform: translateY(8.5px); }
+.feld.auf.text .fe-txt span { opacity: 0; }
+.fe-voll p { font-size: 14px; line-height: 20px; overflow-wrap: anywhere; }
+.fe-lauf { list-style: none; display: grid; gap: 8px; padding-top: 6px; }
+.fe-lauf li { display: grid; grid-template-columns: 32px 1fr; gap: 12px; line-height: 18px; }
+.fe-lauf i { font-style: normal; color: var(--fg2); text-align: center; font-variant-numeric: tabular-nums; }
+.fe-akt { display: flex; gap: 8px; }
+.fe-akt:not(:first-child) { margin-top: 14px; }
+.fe-akt button { flex: 1; height: 36px; padding: 0 8px; border-radius: 18px; background: #1f1f22; font-weight: 600; text-align: center; white-space: nowrap; transition: background 0.15s; }
+.fe-akt button:hover { background: #2f2f33; }
+.fe-akt .main { background: #0a84ff; }
+.fe-akt .main:hover { background: #2f97ff; }
+
+/* Tor: der Ball ist die Kapsel, bevor er sie aufzieht */
+.feld.ball:not(.out) { left: calc(var(--sx) + 6px); top: calc(var(--nh) - 50px); width: 44px; height: 44px; border-radius: 28px; }
+.feld.ball.out { left: var(--sx); width: 56px; transition: left 0.3s var(--spring), top 0.34s var(--spring), width 0.3s var(--spring), height 0.3s var(--spring), border-radius 0.3s; }
+.fe-ball { position: absolute; right: 10px; top: 10px; width: 36px; height: 36px; color: #fff; }
+.fe-ball svg { width: 36px; height: 36px; }
+.fe-tor { position: absolute; left: 0; top: 0; right: 50px; height: 56px; padding-left: 24px; overflow: hidden; white-space: nowrap; font-size: 28px; line-height: 55px; font-weight: 800; letter-spacing: 0.02em; color: var(--c); }
+.fe-tor > span { display: inline-block; }
+.feld.goal .fe-stand { visibility: hidden; }
+.feld.goal .fe-bild, .feld.goal .fe-txt { opacity: 0; transform: translateY(24px); }
+.feld .fe-bild, .feld .fe-txt { transition: opacity 0.2s, transform 0.42s var(--calm); }
+.feld.goal.team .fe-bild, .feld.goal.team .fe-txt { opacity: 1; transform: none; transition: opacity 0.2s 0.06s, transform 0.42s 0.06s var(--calm); }
+.feld.goal .fe-txt b { transform: translateY(8.5px) scale(1.22); }
+.feld.goal .fe-txt span { opacity: 0; transform: translateY(14px); }
+
+@media (prefers-reduced-motion: reduce) { .feld, .feld * { transition-duration: 0.01s !important; transition-delay: 0s !important; } }

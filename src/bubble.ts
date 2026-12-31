@@ -2,9 +2,8 @@
  * Sprachassistent als Kreis neben der Notch. Bei Aktivierung loest er sich fluessig aus der Notch (oben angedockt
  * nach rechts, seitlich nach unten), Durchmesser = Hoehe der eingeklappten Notch; am Ende fliesst er zurueck.
  *
- * Fluessig: schwarze Formen in einer eigenen Ebene mit SVG-Filter (#goo: weichzeichnen, dann hart abschneiden).
- * Ein Stueck Notch-Rand („Stummel“, liegt unter der Notch) und der Kreis verschmelzen, ziehen sich lang und reissen
- * ab. Die Ebene liegt hinter der Notch, die Anzeige im Kreis (Knopf) davor. Schwarz-weiss, je Zustand ein eigenes
+ * Der Kreis liegt in einer eigenen Ebene hinter der Notch, kommt gedehnt unter ihrer Kante hervor und rundet sich; die
+ * Form der Notch bleibt dabei unberuehrt. Die Anzeige im Kreis (Knopf) liegt davor. Schwarz-weiss, je Zustand ein eigenes
  * Punktmuster (bubble.css): verbinden (Ladekreis), zuhoeren (Ring weitet sich mit dem Mikrofon), nachdenken (Schweif
  * kreist), arbeiten (vier Punkte pumpen und drehen), sprechen (Balken). Der Kreis selbst atmet mit der Stimme und
  * staucht sich bei jedem Zustandswechsel kurz.
@@ -31,8 +30,6 @@ export class Bubble {
   private on = false;
   private hideTimer = 0;
   private blob!: HTMLElement;
-  private bulge!: HTMLElement;
-  private shape: HTMLElement | null;
   /** Bewegung vom Ausgangspunkt zum Ziel (fuer die Tropfen-Animation) und Richtung (oben: x, seitlich: y) */
   private dx = 0;
   private dy = 0;
@@ -40,20 +37,11 @@ export class Bubble {
   private phase = 0;
 
   constructor(notch: HTMLElement, onClick: () => void) {
-    const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
-    svg.setAttribute("class", "goo-defs");
-    svg.setAttribute("aria-hidden", "true");
-    svg.innerHTML =
-      '<filter id="goo" x="-20%" y="-20%" width="140%" height="140%" color-interpolation-filters="sRGB">' +
-      '<feGaussianBlur in="SourceGraphic" stdDeviation="5"/>' +
-      '<feColorMatrix values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 24 -10"/></filter>';
     this.goo = document.createElement("div");
     this.goo.className = "vgoo";
     this.goo.setAttribute("aria-hidden", "true");
-    this.goo.innerHTML = '<i class="g-stub"></i><i class="g-bulge"></i><i class="g-blob"></i>';
+    this.goo.innerHTML = '<i class="g-blob"></i>';
     this.blob = this.goo.querySelector<HTMLElement>(".g-blob")!;
-    this.bulge = this.goo.querySelector<HTMLElement>(".g-bulge")!;
-    this.shape = notch.querySelector<HTMLElement>(".shape");
     this.btn = document.createElement("button");
     this.btn.className = "vbub";
     this.btn.title = "Assistent beenden";
@@ -63,7 +51,7 @@ export class Bubble {
     this.btn.addEventListener("click", onClick);
     this.bars = [...this.btn.querySelectorAll<HTMLElement>(".vb-bars i")];
     // Ebene vor der Notch im DOM = dahinter gemalt; Knopf danach = davor
-    notch.before(svg, this.goo);
+    notch.before(this.goo);
     notch.after(this.btn);
   }
 
@@ -76,19 +64,13 @@ export class Bubble {
     // Ausgangspunkt knapp innerhalb der Notch, Ziel daneben (oben: rechts, seitlich: darunter)
     const home = top ? { x: n.x + n.w - d / 2 - 4, y: d / 2 } : { x: n.x + n.w / 2, y: n.y + n.h - d / 2 - 4 };
     const target = top ? { x: n.x + n.w + ear + GAP + d / 2, y: d / 2 } : { x: n.x + n.w / 2, y: n.y + n.h + ear + GAP + d / 2 };
-    // Stummel: das Ende der Notch, an dem der Kreis haengt
-    const stub = top
-      ? { x: n.x + n.w - d - 12, y: n.y, w: d + 12, h: n.h, r: `0 0 ${n.r}px 0` }
-      : { x: n.x, y: n.y + n.h - d - 12, w: n.w, h: d + 12, r: dock === "left" ? `0 0 ${n.r}px 0` : `0 0 0 ${n.r}px` };
-    // Wulst am Notch-Rand: aus ihm waechst der Tropfen (oben: Mitte der rechten Kante, seitlich: Mitte unten)
-    const bulge = top ? { x: n.x + n.w, y: n.h / 2 } : { x: n.x + n.w / 2, y: n.y + n.h };
     this.dx = target.x - home.x;
     this.dy = target.y - home.y;
     this.along = top ? "x" : "y";
     const css = (el: HTMLElement, v: Record<string, string>) => Object.entries(v).forEach(([k, x]) => el.style.setProperty(k, x));
     const px = (v: number) => `${Math.round(v * 10) / 10}px`;
-    const vars = { "--d": px(d), "--hx": px(home.x), "--hy": px(home.y), "--tx": px(target.x), "--ty": px(target.y) };
-    css(this.goo, { ...vars, "--sx": px(stub.x), "--sy": px(stub.y), "--sw": px(stub.w), "--sh": px(stub.h), "--sr": stub.r, "--bx": px(bulge.x), "--by": px(bulge.y) });
+    const vars = { "--d": px(d), "--hx": px(home.x), "--hy": px(home.y), "--tx": px(target.x), "--ty": px(target.y), "--tt": top ? "var(--tw)" : "var(--th)" };
+    css(this.goo, vars);
     css(this.btn, vars);
     if (this.btn.dataset.s !== st) {
       // Rueckmeldung beim Wechsel: Kreis staucht sich kurz (Animation neu starten)
@@ -113,8 +95,10 @@ export class Bubble {
         this.goo.classList.add("out");
         this.btn.classList.add("out");
         this.drip(true);
+        // ab hier folgt der Kreis der Notch weich (vorher zeichnet drip() den Weg)
+        this.hideTimer = window.setTimeout(() => this.goo.classList.add("rest"), OUT_MS);
       } else {
-        this.goo.classList.remove("out");
+        this.goo.classList.remove("out", "rest");
         this.btn.classList.remove("out");
         this.drip(false);
         this.hideTimer = window.setTimeout(() => this.goo.classList.remove("live"), BACK_MS);
@@ -124,9 +108,8 @@ export class Bubble {
   }
 
   /**
-   * Tropfen: hinaus waechst er aus einem Wulst am Notch-Rand, zieht sich lang, der Hals reisst (der SVG-Filter
-   * macht den Hals), er schwingt ueber und rundet sich; die Notch schwillt dabei leicht an und federt beim Abreissen
-   * zurueck. Hinein: kurz ausholen, lang ziehen, die Notch schluckt ihn mit einem kleinen Ruck.
+   * Tropfen: hinaus kommt er unter der Notch-Kante hervor, zieht sich lang, schwingt ueber und rundet sich.
+   * Hinein: kurz ausholen, lang ziehen, unter der Kante verschwinden.
    * Bewegt wird ueber `transform` relativ zum Ruhepunkt der CSS-Klasse — so bleiben `translate` (Lage) und
    * `scale` (Atmen mit der Stimme) unberuehrt.
    */
@@ -144,17 +127,8 @@ export class Bubble {
     const blob = out
       ? [k(0, 0, 0.5, 0.5), k(0.22, 0.12, 0.92, 0.88), k(0.42, 0.42, 1.28, 0.8), k(0.56, 0.82, 1.2, 0.84), k(0.68, 1.07, 0.84, 1.15), k(0.82, 0.98, 1.06, 0.95), k(1, 1, 1, 1)]
       : [k(0, 1, 1, 1), k(0.22, 1.05, 0.88, 1.1), k(0.6, 0.35, 1.25, 0.84), k(0.86, 0.06, 0.8, 0.8), k(1, 0, 0.5, 0.5)];
-    const bulge = out
-      ? [{ offset: 0, transform: "scale(0)" }, { offset: 0.3, transform: "scale(1)" }, { offset: 0.5, transform: "scale(0.85)" }, { offset: 0.6, transform: "scale(0.2)" }, { offset: 0.74, transform: "scale(0.42)" }, { offset: 1, transform: "scale(0)" }]
-      : [{ offset: 0, transform: "scale(0)" }, { offset: 0.55, transform: "scale(0.35)" }, { offset: 0.82, transform: "scale(1)" }, { offset: 1, transform: "scale(0)" }];
-    const sw = (a: number, c: number) => (x ? `${a} ${c}` : `${c} ${a}`);
-    const notch = out
-      ? [{ offset: 0, scale: "1" }, { offset: 0.3, scale: sw(1.006, 1.035) }, { offset: 0.58, scale: sw(0.993, 0.965) }, { offset: 0.72, scale: sw(1.004, 1.012) }, { offset: 1, scale: "1" }]
-      : [{ offset: 0, scale: "1" }, { offset: 0.8, scale: sw(1.008, 1.045) }, { offset: 0.9, scale: sw(0.996, 0.985) }, { offset: 1, scale: "1" }];
     const t = { duration: out ? OUT_MS : IN_MS, easing: out ? "cubic-bezier(0.4, 0, 0.25, 1)" : "cubic-bezier(0.5, 0, 0.6, 1)" };
     this.blob.animate(blob, t);
-    this.bulge.animate(bulge, t);
-    this.shape?.animate(notch, t);
   }
 
   /** Kreis atmet mit: 0..1 */

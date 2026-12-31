@@ -69,7 +69,7 @@ export class SonosCard {
     this.goo = document.createElement("div");
     this.goo.className = "sn-goo";
     this.goo.setAttribute("aria-hidden", "true");
-    this.goo.innerHTML = '<i class="sn-stub"></i><i class="sn-drop"></i>';
+    this.goo.innerHTML = '<i class="sn-drop"></i>';
     this.card = document.createElement("section");
     this.card.className = "sn-card";
     this.card.setAttribute("aria-label", "Sonos");
@@ -96,7 +96,7 @@ export class SonosCard {
       : { x: dock === "left" ? notch.x + notch.w - 12 : notch.x + 12, y: innerHeight / 2 };
     const set = (el: HTMLElement, v: Record<string, number>) => Object.entries(v).forEach(([k, n]) => el.style.setProperty(k, `${Math.round(n)}px`));
     for (const el of [this.goo, this.card]) set(el, { "--x": x, "--y": y, "--h": h });
-    set(this.goo, { "--hx": home.x, "--hy": home.y, "--sx": notch.x, "--sy": notch.y, "--sw": notch.w, "--sh": notch.h });
+    set(this.goo, { "--hx": home.x, "--hy": home.y, "--hw": dock === "top" ? 90 : 22, "--hh": dock === "top" ? 22 : 90 });
     this.goo.classList.toggle("hidden", !allowed);
     this.card.classList.toggle("hidden", !allowed);
     return allowed ? { x, y, w: W, h } : null;

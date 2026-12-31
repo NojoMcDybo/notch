@@ -246,7 +246,19 @@ impl TalkGate {
     }
 }
 
-/// Zustand aller verbundenen Controller: (Tasten wie XInput-Bits, LT 0..255, RT 0..255)
+/// Zustand eines verbundenen Controllers
+pub struct PadState {
+    /// Windows: XInput-Platz, Mac: Adresse des Controllers
+    pub slot: usize,
+    /// Tasten wie XInput-Bits
+    pub buttons: u16,
+    pub lt: u8,
+    pub rt: u8,
+    /// linker und rechter Stick, x nach rechts, y nach unten, -1..1
+    pub ax: [f32; 4],
+}
+
+/// Alle verbundenen Controller
 #[cfg(windows)]
 struct Pads {
     connected: [bool; 4],
@@ -258,7 +270,7 @@ impl Pads {
     fn new() -> Self {
         Self { connected: [false; 4], last_scan: None }
     }
-    fn poll(&mut self) -> Vec<(u16, u8, u8)> {
+    fn poll(&mut self) -> Vec<PadState> {
         // nicht verbundene Plaetze nur alle 2 s abfragen (XInput ist dort langsam)
         let scan = self.last_scan.is_none_or(|t| t.elapsed() > Duration::from_secs(2));
         if scan {
@@ -272,7 +284,15 @@ impl Pads {
             let mut st = XINPUT_STATE::default();
             *c = unsafe { XInputGetState(i as u32, &mut st) } == 0;
             if *c {
-                out.push((st.Gamepad.wButtons.0, st.Gamepad.bLeftTrigger, st.Gamepad.bRightTrigger));
+                let g = st.Gamepad;
+                let n = |v: i16| (v as f32 / 32767.0).max(-1.0);
+                out.push(PadState {
+                    slot: i,
+                    buttons: g.wButtons.0,
+                    lt: g.bLeftTrigger,
+                    rt: g.bRightTrigger,
+                    ax: [n(g.sThumbLX), -n(g.sThumbLY), n(g.sThumbRX), -n(g.sThumbRY)],
+                });
             }
         }
         out
@@ -288,7 +308,7 @@ impl Pads {
         Pads
     }
     /// Alle Controller mit Standard-Belegung, in XInput-Bits uebersetzt (Menue = Start, Optionen = Back)
-    fn poll(&mut self) -> Vec<(u16, u8, u8)> {
+    fn poll(&mut self) -> Vec<PadState> {
         use objc2_game_controller::{GCController, GCControllerButtonInput};
         let on = |b: &GCControllerButtonInput, bit: u16| if unsafe { b.isPressed() } { bit } else { 0 };
         let level = |b: &GCControllerButtonInput| (unsafe { b.value() }.clamp(0.0, 1.0) * 255.0) as u8;
@@ -305,7 +325,14 @@ impl Pads {
                         b |= on(&x, bit);
                     }
                 }
-                out.push((b, level(&g.leftTrigger()), level(&g.rightTrigger())));
+                let (l, r) = (g.leftThumbstick(), g.rightThumbstick());
+                out.push(PadState {
+                    slot: objc2::rc::Retained::as_ptr(&c) as usize,
+                    buttons: b,
+                    lt: level(&g.leftTrigger()),
+                    rt: level(&g.rightTrigger()),
+                    ax: [l.xAxis().value(), -l.yAxis().value(), r.xAxis().value(), -r.yAxis().value()],
+                });
             }
         }
         out
@@ -323,6 +350,7 @@ pub fn spawn(app: AppHandle) {
         let mut toggle = Toggle::new();
         let mut talk = TalkGate::new();
         let mut pads = Pads::new();
+        let mut cards = crate::padcard::Cards::new();
         let mut cfg = pad_cfg();
         let mut cfg_at = Instant::now();
         let mut shown: Vec<&'static str> = Vec::new();
@@ -336,7 +364,8 @@ pub fn spawn(app: AppHandle) {
             let mut all: Vec<&'static str> = Vec::new();
             let mut pressed = Pressed { peek: Mode::Off, talk: false };
             let states = pads.poll();
-            for &(b, lt, rt) in &states {
+            cards.update(&app, &states);
+            for &PadState { buttons: b, lt, rt, .. } in &states {
                 if capture {
                     for n in names(b, lt, rt) {
                         if !all.contains(&n) {

@@ -425,12 +425,18 @@ pub fn action(app: &AppHandle, id: &str, action: &str) {
             let _ = crate::open::open_target(app, &folder(app).to_string_lossy());
         }
         (TEXT_ID, "copy") => {
-            if let Some(t) = activities::get(TEXT_ID).and_then(|a| a.subtitle) {
-                let full = LAST_TEXT.lock().unwrap().clone();
-                let text = if full.is_empty() { t } else { full };
-                let _ = arboard::Clipboard::new().and_then(|mut c| c.set_text(text));
-                let mut a = act(TEXT_ID, "Kopiert".into(), "Text liegt in der Zwischenablage".into());
-                a.ttl = Some(4);
+            if let Some(mut a) = activities::get(TEXT_ID).filter(|a| !a.actions.is_empty()) {
+                let text = LAST_TEXT.lock().unwrap().clone();
+                // fehlgeschlagen (Zwischenablage gerade belegt): Karte samt Knopf bleibt stehen
+                a.title = match arboard::Clipboard::new().and_then(|mut c| c.set_text(text)) {
+                    Ok(()) => {
+                        a.actions.clear();
+                        a.ttl = Some(2);
+                        "Kopiert".into()
+                    }
+                    Err(_) => "Nicht kopiert, noch einmal versuchen".into(),
+                };
+                a.alert = false;
                 activities::upsert(app, a);
             }
         }
@@ -452,6 +458,19 @@ pub fn action(app: &AppHandle, id: &str, action: &str) {
 
 static LAST_TEXT: Mutex<String> = Mutex::new(String::new());
 static SEND_CANCEL: AtomicBool = AtomicBool::new(false);
+
+/// Text vom iPhone in der aufgeklappten Notch zum Kopieren bereitlegen (die Zwischenablage am PC bleibt, bis man klickt)
+pub(crate) fn text_card(app: &AppHandle, title: String, text: String) {
+    let mut a = act(TEXT_ID, title, text.chars().take(240).collect());
+    a.actions = vec![btn("copy", "Kopieren", None)];
+    if first_url(&text).is_some() {
+        a.actions.push(btn("open", "Öffnen", None));
+    }
+    a.ttl = Some(600);
+    a.alert = true;
+    *LAST_TEXT.lock().unwrap() = text;
+    activities::upsert(app, a);
+}
 
 pub fn first_url(t: &str) -> Option<String> {
     t.split_whitespace()
@@ -530,15 +549,7 @@ fn prepare_upload(app: &AppHandle, req: &mut Request, ip: IpAddr) -> Response<st
         .collect();
     if texts.len() == files.len() {
         let text: String = texts.join("\n").chars().take(20_000).collect();
-        *LAST_TEXT.lock().unwrap() = text.clone();
-        let mut a = act(TEXT_ID, format!("Text von {from_alias}"), text.chars().take(240).collect());
-        a.actions = vec![btn("copy", "Kopieren", Some("check"))];
-        if first_url(&text).is_some() {
-            a.actions.push(btn("open", "Öffnen", Some("open")));
-        }
-        a.ttl = Some(180);
-        a.alert = true;
-        activities::upsert(app, a);
+        text_card(app, format!("Text von {from_alias}"), text);
         return plain(204, "");
     }
 

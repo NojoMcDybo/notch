@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Notch · Vorschau Controller-Karte</title>
+<style>
+:root{--spring:linear(0,.0336,.1191,.236,.3677,.5017,.6286,.7426,.84,.9194,.9811,1.0261,1.0564,1.0744,1.0825,1.083,1.078,1.0695,1.0591,1.0479,1.0369,1.0267,1.0177,1.0103,1.0043,.9998,.9966,.9945,.9934,.993,.9932,.9938,.9946,.9955,.9964,.9973,.9981,.9988,.9994,.9998,1);
+--settle:linear(0,.0546,.1774,.3246,.4704,.6009,.7104,.7978,.8646,.9138,.9488,.9725,.988,.9975,1.0028,1.0054,1.0063,1.0061,1.0054,1.0045,1.0036,1.0027,1.002,1.0014,1.001,1);
+--fg:#f5f5f7;--fg2:rgba(255,255,255,.58);--blue:#0a84ff;color-scheme:dark}
+*{box-sizing:border-box;margin:0;padding:0}
+body{height:100vh;overflow:hidden;font:13px/1.3 "Segoe UI Variable Text","Segoe UI",system-ui,sans-serif;color:var(--fg);user-select:none;
+background:radial-gradient(90% 70% at 20% 10%,#5d7fa6,transparent),radial-gradient(80% 80% at 85% 90%,#a8795f,transparent),#4d5a6b}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+:focus-visible{outline:2px solid #fff;outline-offset:2px}
+#notch{position:absolute;top:0;left:calc(50% - 95px);width:190px;height:30px;background:#000;border-radius:0 0 10px 10px;z-index:2}
+/* Tropfen: gleiche Bauart und Zeiten wie die AirPods-Karte */
+#goo{position:fixed;inset:0;pointer-events:none;filter:url(#gooF)}
+#goo i{position:absolute;background:#000}
+.stub{left:calc(50% - 95px);top:0;width:190px;height:30px;border-radius:0 0 14px 14px}
+.drop{left:calc(50% - 45px);top:7px;width:90px;height:22px;border-radius:30px;
+transition:left .55s var(--settle),top .55s var(--settle),width .45s var(--settle),height .45s var(--settle),border-radius .45s var(--settle)}
+.out .drop{left:calc(50% - 160px);top:46px;width:320px;height:var(--h);border-radius:36px;
+transition:left .7s var(--spring),top .7s var(--spring),width .75s .1s var(--spring),height .6s var(--spring),border-radius .6s var(--settle)}
+#card{position:fixed;left:calc(50% - 160px);top:46px;width:320px;height:var(--h);border-radius:36px;background:#000;overflow:hidden;opacity:0;pointer-events:none;transform:scale(.9) translateY(-10px);transform-origin:50% 0;
+transition:opacity .12s,transform .3s var(--settle),height .6s var(--spring)}
+.out #card{opacity:1;transform:none;pointer-events:auto;transition:opacity .22s .42s,transform .6s .36s var(--spring),height .6s var(--spring)}
+body{--h:200px}body.big{--h:292px}
+#card>*{position:absolute}
+/* Kompakt: Bildfeld 112 wie bei den AirPods. Gross: dasselbe Bild waechst auf volle Breite */
+.tile{left:16px;top:16px;width:112px;height:112px;border-radius:20px;background:radial-gradient(75% 60% at 50% 96%,#34363d,transparent),#131315;overflow:hidden;transition:all .6s var(--spring)}
+.big .tile{top:64px;width:288px;height:152px}
+.tile canvas{position:absolute;left:calc(50% - 144px);top:calc(50% - 76px);width:288px;height:152px}
+.title{left:144px;top:26px;width:140px;font-size:16px;line-height:20px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;transition:left .5s var(--settle),top .5s var(--settle),width .5s}
+.status{left:144px;top:48px;width:160px;line-height:16px;color:var(--fg2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;transition:left .5s var(--settle),top .5s var(--settle),width .5s}
+.big .title{left:20px;top:16px;width:170px}.big .status{left:20px;top:37px;width:226px}
+.row{left:144px;display:grid;grid-template-columns:24px auto;gap:8px;align-items:center;height:16px;transition:left .5s var(--settle),top .5s var(--settle),opacity .2s}
+.r1{top:80px}.r2{top:100px;color:var(--fg2)}.big .r1{left:236px;top:27px}.big .r2{opacity:0}
+.r2 svg{width:16px;height:16px;margin-left:3px}
+.bat{position:relative;width:22px;height:11px;border:1px solid #ffffff66;border-radius:3px;display:flex;gap:1px;padding:1px}
+.bat::after{content:"";position:absolute;right:-3px;top:2px;width:2px;height:5px;border-radius:1px;background:#ffffff66}
+.bat i{flex:1;border-radius:1px;background:#ffffff1f}.bat i.f{background:#30d158}.low .bat i.f{background:#ff453a}
+.x{right:22px;top:22px;width:28px;height:28px;border-radius:50%;background:#2c2c30;color:#c7c7cc;font-size:15px;line-height:1;transition:background .15s}.x:hover{background:#3a3a40;color:#fff}
+.main{left:16px;right:16px;bottom:16px;height:40px;border-radius:20px;background:var(--blue);font-weight:600;transition:opacity .2s,filter .15s}.main:hover{filter:brightness(1.12)}
+.big .main{opacity:0;pointer-events:none}
+.acts{left:16px;right:16px;bottom:16px;height:52px;display:grid;grid-template-columns:repeat(4,1fr);gap:8px;opacity:0;pointer-events:none;transform:translateY(10px);transition:opacity .15s,transform .4s var(--settle)}
+.big .acts{opacity:1;pointer-events:auto;transform:none;transition:opacity .25s .18s,transform .55s .15s var(--spring)}
+.acts.k3{grid-template-columns:repeat(3,1fr)}.acts.k3 [data-a=nexus]{display:none}
+.acts button{border-radius:16px;background:#1c1c1f;display:grid;justify-items:center;align-content:center;gap:3px;font-size:10.5px;color:#d5d5da;transition:background .15s}
+.acts button:hover{background:#2c2c30}.acts button.on{background:#fff;color:#000}.acts svg{width:19px;height:19px}
+.ln{fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+#ctl{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);display:flex;flex-wrap:wrap;justify-content:center;width:min(660px,calc(100% - 24px));gap:10px 14px;align-items:center;background:#1c1c1e;border-radius:18px;padding:10px 14px;white-space:nowrap;z-index:5}
+.seg{display:flex;gap:4px;background:#111113;border-radius:14px}.seg button{height:28px;padding:0 10px;border-radius:14px;color:var(--fg2);font-weight:600;font-size:12px}.seg button.on{background:#fff;color:#000}
+#real{font-size:12px;color:var(--fg2);display:flex;gap:6px;align-items:center}#real i{width:8px;height:8px;border-radius:50%;background:#636366}#real.ok i{background:#30d158}
+@media (prefers-reduced-motion:reduce){*{transition-duration:.01s!important;transition-delay:0s!important;animation:none!important}#goo{display:none}}
+</style></head><body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><filter id="gooF" x="-20%" y="-20%" width="140%" height="140%" color-interpolation-filters="sRGB"><feGaussianBlur in="SourceGraphic" stdDeviation="9"/><feColorMatrix values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 24 -11"/></filter></svg>
+<div id="goo" aria-hidden="true"><i class="stub"></i><i class="drop"></i></div>
+<div id="notch"></div>
+<section id="card" aria-label="Controller">
+ <div class="tile"><canvas id="pad" aria-hidden="true"></canvas></div>
+ <b class="title"></b><span class="status" role="status"></span>
+ <span class="row r1" role="img" aria-label="Akku voll"><span class="bat"><i></i><i></i><i></i></span></span>
+ <span class="row r2"><svg class="ln" viewBox="0 0 24 24"></svg><span></span></span>
+ <button class="x" aria-label="Schließen">×</button>
+ <button class="main">Testen</button>
+ <div class="acts">
+  <button data-a="buzz"><svg class="ln" viewBox="0 0 24 24"><rect x="8" y="4" width="8" height="16" rx="2.5"/><path d="M4.5 9v6M1.5 10.5v3M19.500 9v6M22.500 10.500v3"/></svg>Vibration</button>
+  <button data-a="combo"><svg class="ln" viewBox="0 0 24 24"><rect x="3" y="8" width="8" height="8" rx="2.500"/><rect x="13" y="8" width="8" height="8" rx="2.500"/><path d="M7 11v2M16 12h2"/></svg>Kürzel</button>
+  <button data-a="nexus"><svg class="ln" viewBox="0 0 24 24"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg>Nexus</button>
+  <button data-a="off"><svg class="ln" viewBox="0 0 24 24"><path d="M12 3v8M7 6.500a7.500 7.500 0 1 0 10 0"/></svg>Ausschalten</button>
+ </div>
+</section>
+<div id="ctl">
+ <div class="seg" id="var"><button data-v="1" class="on">1 Erst klein</button><button data-v="2">2 Gleich groß</button></div>
+ <div class="seg" id="mod"><button data-m="gamesir" class="on">GameSir</button><button data-m="xbox">Xbox</button><button data-m="dualsense">DualSense</button><button data-m="switch">Switch Pro</button></div>
+ <div class="seg" id="st"><button data-s="new" class="on">Neu da</button><button data-s="low">Akku niedrig</button><button data-s="usb">Am Kabel</button></div>
+ <div class="seg" id="demo"><button data-d="" class="on">Ruhig</button><button data-d="keys">Tasten zeigen</button><button data-d="tilt">Neigen zeigen</button></div>
+ <span id="real"><i></i><span>Kein Controller, Beispiel</span></span>
+ <button id="again" style="height:28px;padding:0 12px;border-radius:14px;background:#fff;color:#000;font-weight:600;font-size:12px">Abspielen</button>
+</div>
+<script type="module">
+/*PAD3D*/
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)],B=document.body;
+let demo="",v="1",st="new",msg="",msgT=0,combo=-1,pad=null,rest=[],drift=null;
+const COMBOS=[["Klein heraus",[14,5]],["Groß heraus",[14],"rt"],["Assistent, 1,5 s halten",[14,11]]];
+let mod="gamesir";const name=()=>LOOK[mod].name;
+const p3=pad3d($("#pad"),async k=>{const m=MODELS[k];return{head:m.head,buf:Uint8Array.from(atob(m.bin),c=>c.charCodeAt(0)).buffer}});
+const model=m=>{mod=m;$$("#mod button").forEach(x=>x.classList.toggle("on",x.dataset.m===m));$(".acts").classList.toggle("k3",m!=="gamesir");paint();if(B.classList.contains("out"))p3?.show(m)};
+/** Windows kennt bei XInput nur Stufen, keine Prozent: deshalb drei Felder statt einer Zahl */
+function paint(){
+ const big=B.classList.contains("big"),n=st==="low"?1:3;
+ $(".title").textContent=name();
+ $(".status").textContent=msg||(big?(drift||"Drück etwas zum Testen"):st==="low"?"Bald laden":"Bereit zum Spielen");
+ B.classList.toggle("low",st==="low");p3?.low(st==="low");p3?.big(big);
+ $$(".bat i").forEach((e,i)=>e.classList.toggle("f",i<n));$(".r1").style.visibility=st==="usb"?"hidden":"";
+ $(".r1").setAttribute("aria-label",st==="low"?"Akku niedrig":"Akku voll");
+ $(".r2 span").textContent=st==="usb"?"Am Kabel":"Per Funk";
+ $(".r2 svg").innerHTML=st==="usb"?'<path d="M12 21V4M9 7l3-3 3 3M7 11v3l5 3M17 10v3l-5 3"/>':'<path d="M5 12.500a10 10 0 0 1 14 0M8 15.800a5.500 5.500 0 0 1 8 0"/><circle cx="12" cy="19" r=".8"/>';
+}
+const say=(t,ms=2200)=>{msg=t;paint();clearTimeout(msgT);if(ms)msgT=setTimeout(()=>{msg="";paint()},ms)};
+function show(){B.classList.remove("out","big");combo=-1;msg="";$$(".acts .on").forEach(b=>b.classList.remove("on"));paint();
+ setTimeout(()=>{B.classList.toggle("big",v==="2");paint();void $("#card").offsetWidth;B.classList.add("out");setTimeout(()=>p3?.show(mod),260)},650);p3?.hide()}
+$(".x").onclick=()=>B.classList.remove("out");
+$(".main").onclick=()=>{B.classList.add("big");paint()};
+$(".acts").onclick=e=>{const b=e.target.closest("button");if(!b)return;const a=b.dataset.a;
+ if(a!=="combo"){combo=-1;$("[data-a=combo]").classList.remove("on")}
+ if(a==="buzz"){p3?.buzz(500);pad?.vibrationActuator?.playEffect("dual-rumble",{duration:500,strongMagnitude:.8,weakMagnitude:.6}).catch(()=>{});say("Vibriert")}
+ if(a==="combo"){combo=combo>=2?-1:combo+1;b.classList.toggle("on",combo>=0);if(combo>=0)say(COMBOS[combo][0],0);else{msg="";paint()}}
+ if(a==="nexus")say("Öffnet GameSir Nexus");
+ if(a==="off"){say("Schaltet den Controller aus",900);setTimeout(()=>B.classList.remove("out"),900)}};
+const seg=(id,f)=>$(id).onclick=e=>{const b=e.target.closest("button");if(!b)return;$$(id+" button").forEach(x=>x.classList.toggle("on",x===b));f(b);show()};
+$("#mod").onclick=e=>{const b=e.target.closest("button");if(b)model(b.dataset.m)};
+$(".tile").onpointermove=e=>{const q=e.currentTarget.getBoundingClientRect();p3?.hover((e.clientX-q.x)/q.width*2-1,(e.clientY-q.y)/q.height*2-1)};$(".tile").onpointerleave=()=>p3?.hover(0,0);
+$("#demo").onclick=e=>{const b=e.target.closest("button");if(!b)return;demo=b.dataset.d;$$("#demo button").forEach(x=>x.classList.toggle("on",x===b));if(demo){B.classList.add("big");paint()}};
+seg("#var",b=>v=b.dataset.v);seg("#st",b=>st=b.dataset.s);$("#again").onclick=show;
+/** Live: echter Controller, sonst ein ruhiges Beispiel */
+function live(t){
+ const now=[...navigator.getGamepads()].find(Boolean)||null;
+ if(now?.id!==pad?.id){pad=now;if(pad)model(kind(pad.id));drift=null;rest=[];$("#real").classList.toggle("ok",!!pad);$("#real span").textContent=pad?name()+", live":"Kein Controller, Beispiel";paint()}pad=now;
+ let ax,bt,L,R;
+ if(pad){ax=pad.axes;bt=pad.buttons.map(b=>b.pressed);L=pad.buttons[6]?.value||0;R=pad.buttons[7]?.value||0;
+  // Ruhelage: Mittel aus 60 ruhigen Bildern, solange niemand die Sticks bewegt
+  const m=[Math.hypot(ax[0],ax[1]),Math.hypot(ax[2],ax[3])];if(Math.max(...m)<.2&&!bt.some(Boolean)){rest.push(m);if(rest.length===60){const a=[0,1].map(i=>rest.reduce((s,r)=>s+r[i],0)/60*100);rest=[];const w=a[0]>=a[1]?0:1,d=a[w]>=8?`${w?"Rechter":"Linker"} Stick driftet ${Math.round(a[w])} %`:"Sticks stehen genau";if(d!==drift){drift=d;paint()}}}else rest=[]}
+ else{const s=t/1000,on=demo==="keys"&&B.classList.contains("big")&&combo<0;ax=on?[Math.cos(s*1.6)*.7,Math.sin(s*1.6)*.7,Math.sin(s*.9)*.5,0]:[0,0,0,0];bt=[];if(on)bt[[0,1,3,2][Math.floor(s/1.1)%4]]=s%1.1<.35;L=0;R=on?Math.max(0,Math.sin(s*1.1)):0}
+ if(combo>=0&&!pad?.buttons.some(b=>b.pressed)){bt=[];COMBOS[combo][1].forEach(i=>bt[i]=true);R=COMBOS[combo][2]?1:0}
+ const ti=demo==="tilt"&&!pad?t/1000:0;p3?.tilt(ti&&Math.sin(ti*1.1)*.38,ti&&Math.sin(ti*.7+1)*.45,ti&&Math.sin(ti*1.5)*.42);
+ const g=bt.map(Number);g[6]=L;g[7]=R;for(let i=0;i<17;i++)g[i]??=0;p3?.input(ax,g);p3?.frame(performance.now());requestAnimationFrame(live)}
+show();requestAnimationFrame(live);
+</script></body></html>

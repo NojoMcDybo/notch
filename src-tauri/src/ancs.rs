@@ -52,11 +52,11 @@ pub(crate) fn parse_event(b: &[u8]) -> Option<Event> {
     Some(Event { kind, flags: b[1], category: b[2], uid: u32::from_le_bytes(b[4..8].try_into().ok()?) })
 }
 
-/// Control Point: App, Titel (64), Untertitel (64), Text (200) einer Meldung
+/// Control Point: App, Titel (64), Untertitel (64), Text (500) einer Meldung
 pub(crate) fn attr_request(uid: u32) -> Vec<u8> {
     let mut v = vec![0];
     v.extend(uid.to_le_bytes());
-    v.extend([0, 1, 64, 0, 2, 64, 0, 3, 200, 0]);
+    v.extend([0, 1, 64, 0, 2, 64, 0, 3, 244, 1]);
     v
 }
 

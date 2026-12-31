@@ -15,9 +15,14 @@ import { DEFAULTS, normalize, type CompactSettings } from "./settings-model";
 import { MusicReactor, type Spectrum } from "./music-react";
 import { iconNode, iconUrl, liquid, NOJO_ICONS, type IconName } from "./nojo/nojo-ui";
 import { Deck, LAYOUT_CLS, normalizeCards, stableOrder, type CardsState } from "./cards";
+import { fold as glideFold, leave, marker, slideIn, swap, type Pair } from "./glide";
 import { fillPomo, pomoChime, pomoPicker, pomoWhen, type PomoInfo } from "./pomodoro";
 import { camWhen, fillCam } from "./camcard";
 import { AirPodsCard, punch, type AirPods } from "./airpods";
+import { Capsule, type Note } from "./capsule";
+import { CalendarView } from "./kalender";
+import { DeviceCard, type DeviceInfo } from "./devicecard";
+import { PadCard, type PadInfo, type PadLive } from "./padcard";
 
 /** Zeile der iPhone-Kamera (cam.rs): eigene Karte mit Vorschau und Einstellungen (camcard.ts) */
 const CAM_ID = "notch:iphone:cam";
@@ -33,7 +38,7 @@ import { esCard, esMid, esSig, esVoice, type Esports } from "./esports";
 import "./esports.css";
 import { lgAnimate, lgCard, lgMid, lgSig, lgVoice, type LolGame } from "./lolgame";
 import "./lolgame.css";
-import { bannerEl, cardEl, cardSig, clockOf, Court, kickoff, midEl, noLive, midSig as sportSig, Pitch, type SportMatch, type SportNews, type SportPlay, type SportState } from "./sport";
+import { cardEl, cardSig, clockOf, Court, kickoff, midEl, newsNote, noLive, midSig as sportSig, Pitch, type SportMatch, type SportNews, type SportPlay, type SportState } from "./sport";
 
 // ---------- Typen ----------
 
@@ -82,7 +87,7 @@ type Target = { id: string; label: string };
 type Volume = { level: number; muted: boolean; device?: string; follows_player?: boolean };
 
 type State = "idle" | "compact" | "clip" | "expanded";
-type View = "home" | "tray" | "timer" | "game";
+type View = "home" | "cal" | "tray" | "timer" | "game";
 
 type Dock = "top" | "left" | "right";
 
@@ -151,7 +156,8 @@ let conv: Conv | null = null;
 let volume: Volume = { level: 0.5, muted: false };
 let hover = false;
 let hoverRaw = false;
-let peekUntil = 0;
+/** Einstellungen gerade geoeffnet: die Notch bleibt zu, bis die Maus einmal weg war oder man in sie klickt */
+let foldLock = false;
 let fullscreen = false;
 /** League: Tab wird gehalten (tab-held aus lib.rs): die Notch verhaelt sich wie im Modus „Am Rand“ */
 let tabHeld = false;
@@ -213,6 +219,10 @@ const airpods = new AirPodsCard(q("#notch"), {
     setTimeout(() => render(false), AIR_FLASH_MS + 30);
   },
 });
+
+const padCard = new PadCard(q("#notch"), { changed: () => render(false), allowed: () => !fullscreen, combos: () => settings.shortcuts.pad });
+const calendar = new CalendarView(q(".v-cal"), q(".cal-ico"), { changed: () => render(false), typing: setTyping });
+const devCard = new DeviceCard(q("#notch"), { changed: () => render(false), allowed: () => !quiet() });
 
 // Jeder Knopf der Notch antwortet auf den Druck (die Karte hat ihr eigenes); breite federn weniger
 document.addEventListener("pointerdown", (e) => {
@@ -725,6 +735,7 @@ function watchFolio(list: Activity[]) {
  * Spielzeit als eigenes Element am Rand: aus dem Spiel in der Mitte, reiht sich wie jede Quelle in die Rangliste
  * ein (Einstellungen › Anzeige). Steht sie am Rand, zeigt die Mitte nur Wappen–Stand–Wappen.
  */
+const calIcon = (c: string) => `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="${c}" stroke-width="1.8" stroke-linecap="round"><rect x="4" y="5" width="16" height="15" rx="3.5"/><path d="M4 9.5h16M8.5 3v3.500M15.5 3v3.500"/></svg>`)}`;
 const LIVE_DOT = `data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><circle cx="12" cy="12" r="5" fill="#ff453a"><animate attributeName="opacity" values="1;.35;1" dur="1.6s" repeatCount="indefinite"/></circle></svg>')}`;
 function clockAct(): CAct[] {
   const m = sportMid();
@@ -740,10 +751,21 @@ function clockAct(): CAct[] {
   }];
 }
 
+/** naechster Termin, wenn er in der naechsten halben Stunde beginnt */
+function calAct(): CAct[] {
+  const e = calendar.soon();
+  if (!e) return [];
+  const title = e.title.length > 14 ? `${e.title.slice(0, 13).trim()}…` : e.title;
+  return [{
+    id: "notch:calendar", app: "Kalender", title: e.title, value: e.start.toLocaleTimeString("de-DE", { hour: "numeric", minute: "2-digit" }), unit: title,
+    priority: 0, updated: 0, color: e.cal.color, icon: calIcon(e.cal.color),
+  }];
+}
+
 function currentPlan(): Plan {
   return plan({
     // iPhone-Karte (iphone.rs) ist eine Verbindungsanzeige fuer die aufgeklappte Notch, kein Platz in der kleinen
-    acts: [...acts.filter((a) => !a.esports && !a.lol && a.id !== "notch:iphone"), ...clockAct()],
+    acts: [...acts.filter((a) => !a.esports && !a.lol && a.id !== "notch:iphone"), ...calAct(), ...clockAct()],
     music: musicVisible(),
     s: settings,
     gate: pulseGate,
@@ -755,11 +777,9 @@ function currentPlan(): Plan {
 const timerAlarm = () => acts.some((a) => a.id === "notch:timer" && a.title.includes("abgelaufen"));
 
 function wanted(): State {
-  if (hover || dragOver || holding > 0 || typing || voiceMode() === "panel" || timerAlarm() || Date.now() < peekUntil || padMode === "expanded") return "expanded";
-  // iPhone: Anfrage offen oder QR-Code sichtbar (nicht im Vollbild)
-  if (!fullscreen && (shareAsk() || Date.now() < qrUntil)) return "expanded";
-  // Sportmeldung: kurz aufklappen (nicht im Vollbild — da reicht der Spielstand in der kleinen Notch)
-  if (Date.now() < newsUntil && !fullscreen) return "expanded";
+  if (hover || dragOver || holding > 0 || typing || voiceMode() === "panel" || timerAlarm() || padMode === "expanded") return "expanded";
+  // iPhone: QR-Code sichtbar (nicht im Vollbild)
+  if (!fullscreen && Date.now() < qrUntil) return "expanded";
   if (Date.now() < clipPeekUntil) return "clip";
   if (midKind()) return "compact";
   const p = currentPlan();
@@ -855,8 +875,6 @@ let shareState: ShareState | null = null;
 let qrUntil = 0;
 const QR_MS = 120_000;
 const qrPanel = q(".share-qr");
-/** Anfrage vom iPhone wartet auf Annehmen/Ablehnen: Notch bleibt offen wie bei einem Anruf */
-const shareAsk = () => acts.some((a) => a.id === "notch:share:ask");
 
 function showQr(r: ShareQr, offered = 0) {
   q<HTMLImageElement>(".sq-img", qrPanel).src = `data:image/svg+xml;utf8,${encodeURIComponent(r.svg)}`;
@@ -898,10 +916,6 @@ let sport: SportState = { matches: [] };
 let sportFocus = "";
 /** letzte Meldung: ihr Spiel steht eine Minute lang im Mittelpunkt */
 let hot: { n: SportNews; until: number } | null = null;
-/** Meldung oben in der aufgeklappten Notch */
-let news: SportNews | null = null;
-let newsUntil = 0;
-const NEWS_MS = 6500;
 /** Vollbild („Am Rand“/„Nur anzeigen“): nach einem Tor kurz der Spielstand in der kleinen Notch */
 let sportFlashUntil = 0;
 const sportFlash = () => Date.now() < sportFlashUntil;
@@ -951,9 +965,7 @@ function cardFocus(): SportMatch | undefined {
 }
 
 const sportSlot = q(".sport-slot");
-const bannerSlot = q(".sport-banner");
 let sportCardSig = "";
-let bannerSig = "";
 /** Arena (eigene Sport-App) installiert? Alle 5 Min neu nachsehen */
 let arena = false;
 let arenaAt = 0;
@@ -987,17 +999,9 @@ function renderSport() {
   }
   sportSlot.hidden = !f;
   slotCard(sportSlot, f ? "notch:sport" : "");
-  // Meldung oben (unter der Leiste), solange sie frisch ist
-  const show = news && Date.now() < newsUntil ? news : null;
-  const bsig = show ? show.ev.id + show.score : "";
-  if (bsig !== bannerSig) {
-    bannerSig = bsig;
-    bannerSlot.replaceChildren(...(show ? [bannerEl(show, sportMatch(show.key))] : []));
-  }
-  bannerSlot.hidden = !show;
 }
 
-/** Bei welchen Meldungen die Notch von selbst aufklappt */
+/** Welche Meldungen als Kapsel erscheinen */
 function expandFor(big: number) {
   switch (settings.sport.expand) {
     case "off": return false;
@@ -1007,21 +1011,65 @@ function expandFor(big: number) {
   }
 }
 
+// ---------- Mitteilungen als Kapsel unter der Notch (capsule.ts) ----------
+
+/** League laeuft (cleanup.rs), auch wenn das Spiel gerade nicht vorn ist */
+let gameMode = false;
+const gaming = () => gameMode || !!lolFocus();
+/** Vollbild oder beim Spielen: keine Mitteilungen */
+const quiet = () => fullscreen || gaming();
+
+/** Anruf und Anfrage bleiben mit ihren Knoepfen stehen, bis sie erledigt sind */
+const STICKY = ["notch:iphone:call", "notch:share:ask"];
+let stuck: string[] = [];
+
+function actNote(a: Activity): Note {
+  const run = (id: string) => () => { invoke("activity_action", { id: a.id, action: id }).catch(() => {}); };
+  return {
+    id: a.id, color: a.color, pic: iconEl(a), title: a.title, sub: a.subtitle || (a.app !== a.title ? a.app : ""),
+    right: a.value ? `${a.value}${a.unit ? ` ${a.unit}` : ""}` : "",
+    score: !!a.value,
+    acts: a.actions.map((x, i) => ({ label: x.label, main: i === 0, color: ({ answer: "#2f9e4f", decline: "#d93a32" } as Record<string, string>)[a.id === "notch:iphone:call" ? x.id : ""], run: run(x.id) })),
+    open: a.open ? () => { invoke("activity_open", { id: a.id }).catch(() => {}); } : a.id === SHARE_TEXT ? run("copy") : undefined,
+    hint: a.id === SHARE_TEXT ? "Kopieren" : undefined,
+    sticky: STICKY.includes(a.id),
+  };
+}
+
+/** Anruf/Anfrage: zeigen, sobald es geht, und wieder weg, wenn sie erledigt sind */
+function syncSticky() {
+  const now = quiet() ? [] : acts.filter((a) => STICKY.includes(a.id));
+  for (const id of stuck) if (!now.some((a) => a.id === id)) capsule.drop(id);
+  for (const a of now) if (!stuck.includes(a.id)) capsule.show(actNote(a));
+  stuck = now.map((a) => a.id);
+}
+
+type PhoneMessage = { app: string; from: string; text: string; color: string; open: boolean };
+function onMessage(m: PhoneMessage) {
+  if (quiet()) return;
+  capsule.show({
+    id: `msg:${m.app}:${m.from}:${Date.now()}`,
+    color: m.color, pic: document.createTextNode((m.from || m.app).slice(0, 1).toUpperCase()),
+    title: m.from || m.app, sub: m.text, right: m.from ? m.app : "",
+    open: m.open ? () => { invoke("open_messenger", { app: m.app }).catch(() => {}); } : undefined,
+    hint: `${m.app} öffnen`,
+  });
+}
+
 function onSportNews(n: SportNews) {
   if (!settings.sport.on || !sportMatch(n.key)) return;
   const now = Date.now();
   if (n.ev.big >= 2) { hot = { n, until: now + 60_000 }; sportFocus = ""; }
   if (!expandFor(n.ev.big)) { render(); return; }
-  if (fullscreen) {
-    if (settings.sport.fullscreen && fsMode() !== "hide" && n.ev.big >= 3) {
+  if (quiet()) {
+    if (settings.sport.fullscreen && !gaming() && fsMode() !== "hide" && n.ev.big >= 3) {
       sportFlashUntil = now + 7000;
       setTimeout(() => render(), 7050);
     }
   } else {
-    news = n;
-    newsUntil = now + NEWS_MS;
-    if (!hover && view !== "home") { view = "home"; notch.dataset.view = "home"; }
-    setTimeout(() => render(), NEWS_MS + 50);
+    checkArena();
+    const m = sportMatch(n.key), link = m?.link;
+    capsule.show(newsNote(n, m, arena ? () => void openArena(n.key) : link ? () => void invoke("open", { target: link }).catch(() => {}) : undefined));
   }
   setTimeout(() => render(), 8050); // Tor-Leuchten in der Mitte wieder aus
   render();
@@ -1066,8 +1114,10 @@ function renderCompact() {
   // wechselt die Quelle auf einem Platz, blenden die Elemente weich ein (nicht bei jeder neuen Zahl)
   const key = planKey(p);
   const animate = compactKey !== "" && key !== compactKey;
+  // oben gleitet das Alte hinaus und das Neue hinterher (glide.ts), seitlich blendet es nur
+  swap([lead, trail], q(".compact"), dock === "top" && state === "compact" && compactKey !== "", () =>
+    build(lead, trail, p, s, { coverSrc, musicPlaying: !!media?.playing, iconEl: (a) => iconEl(a as Activity), eq }, animate && dock !== "top"));
   compactKey = key;
-  build(lead, trail, p, s, { coverSrc, musicPlaying: !!media?.playing, iconEl: (a) => iconEl(a as Activity), eq }, animate);
   fillMid(p.slots.some((x) => x.src === "clock"), p.slots.length === 0);
   const side = dock !== "top";
   midOnly = !!midKind() && !lead.childElementCount && !trail.childElementCount;
@@ -1095,10 +1145,20 @@ function fitCover() {
   if (cover.complete) apply(); else cover.addEventListener("load", apply, { once: true });
 }
 
+let shownTitle = "";
+/** oben angedockt und offen: Teile gleiten (glide.ts) */
+const gliding = () => dock === "top" && state === "expanded";
+
 function renderPlayer() {
   const show = !!media;
   player.hidden = !show;
   if (!media) return;
+  // naechster Titel: der alte gleitet nach links hinaus, der neue kommt von rechts
+  const live = gliding() && view === "home" && !!player.offsetParent;
+  const next = live && !!shownTitle && shownTitle !== media.title;
+  shownTitle = media.title;
+  const titleBtn = q(".title-btn", player);
+  if (next) { leave(titleBtn, titleBtn.parentElement!, -32, 0, 140); slideIn(titleBtn, 48, 0, 70); }
   q(".title", player).textContent = media.title;
   const app = appName(media.source);
   q(".artist", player).textContent = media.artist || (media.title === app ? "bereit" : app);
@@ -1107,7 +1167,13 @@ function renderPlayer() {
   src.classList.toggle("multi", media.sessions > 1);
   src.title = media.sessions > 1 ? "Andere Quelle zeigen" : "";
   player.classList.toggle("playing", media.playing);
-  if (coverSrc) { if (cover.getAttribute("src") !== coverSrc) { cover.src = coverSrc; fitCover(); } }
+  if (coverSrc) {
+    if (cover.getAttribute("src") !== coverSrc) {
+      if (live && cover.getAttribute("src")) { leave(cover, cover.parentElement!, -72, 0, 420, true); slideIn(cover, 72, 0, 0, 420, true); }
+      cover.src = coverSrc;
+      fitCover();
+    }
+  }
   else cover.removeAttribute("src");
   q(".t-dur", player).textContent = media.duration ? fmt(media.duration) : "";
   q<HTMLButtonElement>('[data-act="next"]', player).disabled = !media.can_next;
@@ -1440,12 +1506,16 @@ function fillRow(row: HTMLElement, a: Activity) {
   }
 }
 
+/** Text vom iPhone (share.rs): die ganze Zeile kopiert, nicht nur der Knopf */
+const SHARE_TEXT = "notch:share:text";
+
 function newRow(id: string) {
   const row = el("div", "act");
   row.dataset.id = id;
   row.dataset.card = id;
   row.addEventListener("click", () => {
     if (rowAct.get(row)?.open) invoke("activity_open", { id });
+    else if (id === SHARE_TEXT) invoke("activity_action", { id, action: "copy" });
   });
   row.addEventListener("contextmenu", (e) => { e.preventDefault(); if (!rowAct.get(row)?.pomo) dismissCard(id, row); });
   return row;
@@ -1461,7 +1531,11 @@ function renderActs() {
   if (sig === actsSig) return;
   actsSig = sig;
   const keep = new Set(list.map((a) => a.id));
-  for (const [id, r] of rows) if (!keep.has(id)) { r.remove(); rows.delete(id); }
+  for (const [id, r] of rows) if (!keep.has(id)) {
+    if (gliding() && view === "home" && r.style.display !== "none" && !cardHidden(id)) leave(r, q(".shape"), 56, 0, 110);
+    r.remove();
+    rows.delete(id);
+  }
   for (const a of list) {
     let row = rows.get(a.id);
     // die Reihenfolge macht cards.ts per CSS order — Zeilen werden nie verschoben (das naehme den Fokus)
@@ -1952,12 +2026,39 @@ function tickClock() {
   q(".date").textContent = d.toLocaleDateString("de-DE", { weekday: "long", day: "numeric", month: "long" });
 }
 
+/** Reihenfolge der Knoepfe in der Leiste: daran haengt die Richtung, in die die Bereiche gleiten */
+const VIEWS: View[] = ["home", "cal", "tray", "game", "timer"];
+
 function setView(v: View) {
+  const d = gliding() ? Math.sign(VIEWS.indexOf(v) - VIEWS.indexOf(view)) : 0;
+  if (d) leave(q(`.v-${view}`), q(".shape"), -d * 48, 0);
   view = v;
   notch.dataset.view = v;
   if (v === "timer") renderPresets();
   render();
+  if (v === "cal") calendar.shown();
+  if (d) slideIn(q(`.v-${v}`), d * 64, 0);
 }
+
+/** kleine und grosse Fassung derselben Sache: sie wandern beim Auf- und Zuklappen ineinander */
+function pairs(): Pair[] {
+  if (view !== "home") return [];
+  const list: Pair[] = [[lead.querySelector<HTMLElement>(".c-cover"), q(".cover-btn")]];
+  for (const e of q(".compact").querySelectorAll<HTMLElement>("[data-src]")) {
+    const a = acts.find((x) => sourceOf(x) === e.dataset.src && rows.has(x.id));
+    const row = a && rows.get(a.id);
+    if (!row) continue;
+    list.push([e.matches(".chip-v") ? e : e.querySelector<HTMLElement>(".chip-v"), row.querySelector<HTMLElement>(":scope > .act-val")]);
+    list.push([lead.querySelector<HTMLElement>(`[data-key="icon:${e.dataset.src}"]`), row.querySelector<HTMLElement>(":scope > .icon")]);
+  }
+  list.push([trail.querySelector<HTMLElement>(".c-timer .chip-v"), rows.get(TIMER_ID)?.querySelector<HTMLElement>(":scope > .act-val")]);
+  return list;
+}
+
+/** Breite der kleinen Notch oben: so breit wie der Inhalt, mindestens die Grundgroesse */
+const compactW = () => (compactSize ? Math.min(innerWidth - 2 * EAR - 8, midOnly ? compactSize : Math.max(SIZE.compact.w, compactSize)) : SIZE.compact.w);
+
+const capsule = new Capsule(notch, () => render(false));
 
 function render(full = true) {
   // kleine Notch immer pruefen (baut nur bei Aenderung neu): die Mitte wechselt auch ohne neue Daten
@@ -1975,8 +2076,13 @@ function render(full = true) {
   }
   layoutCards();
 
+  const was = state;
   state = wanted();
-  notch.dataset.state = state;
+  if (dock === "top" && was !== state && (was === "expanded" || state === "expanded")) {
+    const small = was === "compact" || state === "compact";
+    glideFold({ compact: q(".compact"), expanded, pairs: small ? pairs() : [], smallW: compactW(), open: state === "expanded" });
+  }
+  notch.dataset.state = document.body.dataset.state = state;
   notch.classList.toggle("gone", hiddenByFullscreen());
   notch.classList.toggle("dragging", dragOver);
   notch.classList.toggle("alarm", timerAlarm());
@@ -1989,14 +2095,15 @@ function render(full = true) {
   // (nur die Mitte belegt: so klein wie die Mitte es zulaesst)
   if (state === "compact" && compactSize) {
     if (side) s.h = Math.min(Math.floor(innerHeight * 0.8), midOnly ? compactSize : Math.max(s.h, compactSize));
-    else s.w = Math.min(innerWidth - 2 * EAR - 8, midOnly ? compactSize : Math.max(s.w, compactSize));
+    else s.w = compactW();
   }
   if (state === "expanded") {
     expanded.style.setProperty("--xw", `${s.w}px`);
     const max = side ? Math.floor(innerHeight * 0.92) : maxH();
     // keine feste Hoehe mehr: so hoch wie der Inhalt, erst am Bildschirmrand scrollt die Notch
     expanded.style.maxHeight = `${max}px`;
-    s.h = Math.min(max, Math.ceil(expanded.scrollHeight));
+    // offsetHeight statt scrollHeight: gleitende Karten zaehlen sonst mit
+    s.h = Math.min(max, expanded.offsetHeight);
     // offenes Rechtsklick-Menue: Notch waechst mit, statt es abzuschneiden
     if (menuOpen) s.h = Math.min(max, Math.max(s.h, menu.offsetTop + menu.offsetHeight + 12));
   }
@@ -2007,6 +2114,7 @@ function render(full = true) {
   notch.style.setProperty("--e", `${e}px`);
   clearTray.hidden = !((side || view === "tray") && shelf.length > 0);
   shareBtn.hidden = !(side || view === "tray");
+  marker(q(".tab-mark"), side ? null : q(`.tab[data-view="${view}"]`), was === "expanded" && state === "expanded");
 
   // Wo die Form im Fenster liegt -> nur dort faengt das Fenster die Maus
   let rect: Rect =
@@ -2026,7 +2134,13 @@ function render(full = true) {
   const bub = bubble.place(voiceMode() === "bubble", (acting > 0 && voiceUi === "thinking" ? "acting" : voiceUi) as BubbleState, box, dock, e, side ? fold.w : fold.h);
   const apCard = airpods.place(box, dock, !fullscreen && !(side && state === "expanded")); // seitlich passt beides nicht nebeneinander
   const snCard = sonosCard.place(box, dock, !fullscreen);
-  const card = apCard && snCard ? union(apCard, snCard) : apCard ?? snCard;
+  // gleicher Platz: der Controller wartet, solange eine der anderen Karten draussen ist
+  const pcCard = padCard.place(box, dock, !fullscreen && !apCard && !snCard && !(side && state === "expanded"));
+  const dvCard = devCard.place(box, dock, !fullscreen && !apCard && !snCard && !pcCard && !(side && state === "expanded"));
+  const shown = apCard && snCard ? union(apCard, snCard) : apCard ?? snCard ?? pcCard ?? dvCard;
+  syncSticky();
+  const note = capsule.place(box, dock, !quiet() && !(side && state === "expanded"), shown);
+  const card = shown && note ? union(shown, note) : shown ?? note;
   // Kreis: klickbar, aber kein Hover-Bereich (sonst klappt die Notch auf, wenn man ueber den Kreis faehrt)
   // Weg von der Notch zur Sonos-Karte zaehlt als Notch: wer zuegig hinuebergeht, behaelt sie aufgeklappt
   const keep = snCard && dock === "top" && state === "expanded"
@@ -2096,16 +2210,15 @@ async function main() {
   await listen<Item[]>("shelf", (e) => { shelf = e.payload; render(); });
   await listen<number>("level", (e) => onLevel(e.payload));
   await listen<Clip[]>("clips", (e) => onClips(e.payload));
-  await listen<string>("activity-alert", () => {
-    peekUntil = Date.now() + 3500;
-    render();
-    setTimeout(render, 3600);
+  await listen<string>("activity-alert", (e) => {
+    const a = acts.find((x) => x.id === e.payload);
+    // der abgelaufene Timer haelt die Notch selbst offen, Anruf und Anfrage kommen ueber syncSticky
+    if (a && a.id !== TIMER_ID && !STICKY.includes(a.id) && !quiet()) capsule.show(actNote(a));
   });
+  await listen<PhoneMessage>("phone-message", (e) => onMessage(e.payload));
   // Klick neben die Notch (Rust meldet ihn, das Fenster ist dort durchklickbar): Fehlermeldung, Hinweis, QR-Code und
   // Tastaturfokus schliessen sich; Timer-Alarm und Anfragen vom iPhone bleiben, die will man bewusst beantworten
   await listen("outside-click", () => {
-    peekUntil = 0;
-    newsUntil = 0;
     audioRow.dismiss();
     sonosCard.close();
     if (voiceMode() === "panel") { voice.stop(); showVoice("off"); }
@@ -2116,14 +2229,19 @@ async function main() {
   await listen<boolean>("fullscreen", (e) => { fullscreen = e.payload; render(); });
   await listen<boolean>("tab-held", (e) => { tabHeld = e.payload; render(); });
   // League startet/endet (cleanup.rs, nur mit „Automatisch aufräumen“): aufräumen, danach Wiederstart anbieten
-  await listen<boolean>("game-mode", (e) => { if (e.payload) void cleanup.gameStart(); else cleanup.gameEnd(); });
+  await listen<boolean>("game-mode", (e) => {
+    gameMode = e.payload;
+    if (e.payload) void cleanup.gameStart(); else cleanup.gameEnd();
+    render();
+  });
   await listen<boolean>("peek", (e) => { peek = e.payload; render(); });
   await listen<boolean>("hover", (e) => {
     hoverRaw = e.payload;
     clearTimeout(hoverTimer);
+    if (!e.payload) foldLock = false;
     if (!e.payload && holding > 0) return; // waehrend des Ziehens offen bleiben
     // kurz verweilen lassen, damit ein Griff nach der Titelleiste die Notch nicht aufreisst
-    hoverTimer = window.setTimeout(() => setHover(e.payload), e.payload ? 110 : 280);
+    hoverTimer = window.setTimeout(() => { if (!foldLock) setHover(e.payload); }, e.payload ? 110 : 280);
   });
 
   // Dateien von aussen reinziehen
@@ -2176,7 +2294,18 @@ async function main() {
   settings = normalize(await invoke<unknown>("settings_get").catch(() => null));
   syncWake();
   await listen<Spectrum>("spectrum", (e) => { if (!hiddenByFullscreen()) reactor.feed(e.payload); });
-  q(".settings-btn").addEventListener("click", () => { invoke("open_settings").catch(() => {}); });
+  q(".settings-btn").addEventListener("click", (e) => {
+    e.stopPropagation(); // der Klick selbst soll die Sperre nicht gleich wieder loesen
+    invoke("open_settings").catch(() => {});
+    foldLock = true;
+    clearTimeout(hoverTimer);
+    setHover(false);
+  });
+  notch.addEventListener("click", () => {
+    if (!foldLock) return;
+    foldLock = false;
+    setHover(true);
+  });
   // iPhone: Knopf in der Ablage zeigt den QR-Code (aus: Einstellungen oeffnen)
   shareState = await invoke<ShareState>("share_status").catch(() => null);
   await listen<ShareState>("share-state", (e) => { shareState = e.payload; render(false); });
@@ -2264,6 +2393,10 @@ async function main() {
   await listen<SportState>("sport", (e) => { sport = e.payload; render(); });
   await listen<SportNews>("sport-news", (e) => onSportNews(e.payload));
   await listen<AirPods>("airpods", (e) => airpods.update(e.payload));
+  await listen<PadInfo>("pad-card", (e) => padCard.update(e.payload));
+  await listen("calendar", () => void calendar.start());
+  await listen<DeviceInfo>("device-card", (e) => devCard.update(e.payload));
+  await listen<PadLive>("pad-live", (e) => padCard.input(e.payload));
   await listen<{ key: string; reset: boolean; plays: SportPlay[] }>("sport-plays", (e) => {
     const p = e.payload;
     if (p.key === court.matchKey && court.el.isConnected) {
@@ -2332,7 +2465,7 @@ async function main() {
   filesEl.addEventListener("click", (e) => { if (e.target === filesEl) { sel.clear(); applySel(); } });
 
   // Die Form selbst (nicht Knoepfe/Regler/Dateien) mit gedrueckter Maus ziehen -> an eine andere Kante andocken
-  const INTERACTIVE = "button, .slider, .file, .files, .file-bar, .ctx, .act, .cards, .wheel, .timer-pick, .clips, .drop, .share-qr, .sport, .sp-news";
+  const INTERACTIVE = "button, .slider, .file, .files, .file-bar, .ctx, .act, .cards, .wheel, .timer-pick, .clips, .drop, .share-qr, .sport";
   q(".shape").addEventListener("pointerdown", (e) => {
     if (e.button !== 0 || (e.target as Element).closest(INTERACTIVE)) return;
     const x0 = e.clientX, y0 = e.clientY;

@@ -14,6 +14,9 @@ mod clipboard;
 mod clipboard_sys;
 mod convert;
 mod gamepad;
+mod padcard;
+mod geraete;
+mod kalender;
 mod ancs;
 #[cfg(windows)]
 mod cam;
@@ -87,7 +90,7 @@ struct Rect {
 static HIT: Mutex<Rect> = Mutex::new(Rect { x: 0.0, y: 0.0, w: 0.0, h: 0.0 });
 /// Kreis des Sprachassistenten: faengt Klicks, zaehlt aber nicht als Hover (oeffnet die Notch nicht)
 static BUBBLE: Mutex<Rect> = Mutex::new(Rect { x: 0.0, y: 0.0, w: 0.0, h: 0.0 });
-/// AirPods-Karte: wie der Kreis klickbar, ohne die Notch aufzuklappen
+/// AirPods-, Controller- oder Sonos-Karte: wie der Kreis klickbar, ohne die Notch aufzuklappen
 static CARD: Mutex<Rect> = Mutex::new(Rect { x: 0.0, y: 0.0, w: 0.0, h: 0.0 });
 /// Weg von der Notch zur Sonos-Karte: haelt die Notch aufgeklappt, solange die Maus dorthin unterwegs ist
 static KEEP: Mutex<Rect> = Mutex::new(Rect { x: 0.0, y: 0.0, w: 0.0, h: 0.0 });
@@ -681,6 +684,7 @@ pub fn run() {
             clipboard::clip_clear,
             clipboard::clip_to_shelf,
             open::open,
+            iphone::open_messenger,
             timer::timer_start,
             timer::pomo_start,
             thumb::thumb,
@@ -726,6 +730,18 @@ pub fn run() {
             shortcuts::shortcut_set,
             shortcuts::shortcut_pause,
             gamepad::pad_capture,
+            padcard::pad_watch,
+            padcard::pad_buzz,
+            padcard::pad_off,
+            padcard::pad_nexus,
+            geraete::device_watch,
+            geraete::device_set,
+            kalender::cal_status,
+            kalender::cal_connect,
+            kalender::cal_disconnect,
+            kalender::cal_load,
+            kalender::cal_put,
+            kalender::cal_delete,
             share::share_status,
             share::share_qr,
             share::share_offer,
@@ -820,6 +836,7 @@ pub fn run() {
             update::spawn(app.handle().clone());
             spectrum::spawn(app.handle().clone());
             gamepad::spawn(app.handle().clone());
+            geraete::spawn(app.handle().clone());
             sport::spawn(app.handle().clone());
             thumb::spawn();
             share::spawn(app.handle().clone());

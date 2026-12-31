@@ -3,8 +3,7 @@
  *
  * - Ueberall Wappen statt Vereinsnamen (Name im Tooltip); ohne Wappen das Kuerzel in der Teamfarbe.
  * - Mitte der kleinen Notch: Wappen 2:1 Wappen und Minute; nach einem Tor leuchtet der Stand in der Teamfarbe.
- * - Neue Meldung: die Notch klappt kurz auf, die Meldung schwebt als Liquid Glass ueber einem Licht in der
- *   Teamfarbe (die Glaskante bricht es).
+ * - Neue Meldung: Kapsel unter der Notch (capsule.ts), die Notch selbst bleibt zu.
  * - Aufgeklappt: Karte mit Spielstand, Spielfeld mit Ballverlauf (Beschriftung als Glas darueber), Ticker und
  *   weitere laufende Spiele.
  *
@@ -15,6 +14,7 @@
 
 import { icon } from "./nojo/nojo-ui";
 import { morph } from "./morph";
+import type { Note } from "./capsule";
 
 export type SportTeam = { id: string; name: string; short: string; abbr: string; logo: string; color: string; score: string };
 export type SportEv = { id: string; minute: string; kind: string; side: string; title: string; text: string; big: number };
@@ -158,7 +158,7 @@ export function midEl(m: SportMatch, hot: SportNews | null, clock = true) {
   return box;
 }
 
-// ---------- Meldung oben ----------
+// ---------- Meldung ----------
 
 const KIND_ICON: Record<string, string> = {
   goal: "", score: "", red: "", yellow: "", sub: "⇄", miss: "✕", var: "VAR", wood: "◎", chance: "◎",
@@ -172,23 +172,27 @@ function kindIcon(kind: string, sport: string) {
   return i;
 }
 
-export function bannerEl(n: SportNews, m: SportMatch | undefined) {
-  const wrap = mk("div", "sp-news-wrap");
-  wrap.style.setProperty("--c", newsColor(n, m));
-  // Licht hinter dem Glas: die Kante bricht es, die Mitte zeigt es weich
-  wrap.append(mk("i", "spn-glow"));
-  const b = mk("div", `sp-news n-liquid panel k-${n.ev.kind}` + (n.ev.big >= 3 ? " big" : ""));
-  b.dataset.refract = "9";
-  b.append(kindIcon(n.ev.kind, m?.sport ?? "soccer"));
-  const body = mk("div", "spn-body");
-  body.append(mk("b", "", deTeam(n.ev.title, m) || n.ev.title));
-  const sub = [deTeam(n.ev.text, m), n.ev.minute].filter(Boolean).join(" · ");
-  if (sub) body.append(mk("span", "", sub));
-  b.append(body);
-  if (m) b.append(bugEl(m, n.score || scoreOf(m), "spn-score", n.ev.side));
-  if (n.ev.big >= 3) b.append(mk("i", "spn-shine"));
-  wrap.append(b);
-  return wrap;
+/** Meldung als Kapsel unter der Notch (capsule.ts); Fussballtore bekommen den rollenden Ball */
+export function newsNote(n: SportNews, m: SportMatch | undefined, open?: () => void): Note {
+  const team = m && sideTeam(m, n.ev.side);
+  const goal = n.ev.kind === "goal" || n.ev.kind === "score";
+  const own = !!team && goal && m.sport === "soccer";
+  const text = deTeam(n.ev.text, m), min = n.ev.minute;
+  return {
+    id: `sport:${n.key}`,
+    color: newsColor(n, m),
+    pic: team ? crestEl(team) : kindIcon(n.ev.kind, m?.sport ?? "soccer"),
+    title: own ? team.short || team.name : deTeam(n.ev.title, m) || n.ev.title,
+    // „sc|“-Meldungen ohne Schuetzen bringen nur noch einmal den Stand mit
+    sub: [own && n.ev.kind === "goal" && text ? `Tor: ${text}` : own ? "Tor" : text, min].filter(Boolean).join(" · "),
+    right: n.score || (m ? scoreOf(m) : ""),
+    score: true,
+    lines: m?.events.filter((e) => e.kind === "goal").sort((x, y) => parseInt(y.minute) - parseInt(x.minute)).slice(0, 8)
+      .map((e) => [e.minute, [deTeam(e.text, m) || "Tor", sideTeam(m, e.side)?.short].filter(Boolean).join(", ")]),
+    goal: own,
+    open,
+    hint: "Spiel öffnen",
+  };
 }
 
 // ---------- Karte (aufgeklappt) ----------

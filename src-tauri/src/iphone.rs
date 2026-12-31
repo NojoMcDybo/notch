@@ -4,7 +4,7 @@
 //! Server aus share.rs:
 //! - `POST /k/<s>/senden?name=…` aus dem Teilen-Menue: Dateien -> Downloads\Notch + Ablage, ein Link oeffnet
 //!   sich im Browser, anderer Text landet in der Zwischenablage.
-//! - `POST /k/<s>/clip` ohne Eingabe (Rueckseite tippen): Zwischenablage des iPhones -> Zwischenablage am PC.
+//! - `POST /k/<s>/clip` ohne Eingabe (Rueckseite tippen): Zwischenablage des iPhones -> Karte zum Kopieren in der Notch.
 //! - `GET /k/<s>/hallo?akku=64` (Automation „WLAN verbunden“ / „Ladegeraet“): meldet sich und den Akku.
 //! Jede Anfrage darf `geraet` (Geraetename) und `akku` (0..1 oder 0..100) mitschicken; `name` ist der Dateiname.
 //!
@@ -314,7 +314,6 @@ fn hello_pop(app: &AppHandle, i: usize) {
 // ---------- Anrufe und Nachrichten ----------
 
 const CALL_ID: &str = "notch:iphone:call";
-const MSG_ID: &str = "notch:iphone:msg";
 /// Klingeln hoert spaetestens nach so vielen Sekunden auf, auch wenn das „entfernt“ des iPhones fehlt
 const RING_FOR: u64 = 45;
 
@@ -339,21 +338,49 @@ pub(crate) fn end_call(app: &AppHandle) {
     activities::remove(app, CALL_ID);
 }
 
-/// Nachricht vom iPhone (Bluetooth oder Kurzbefehl): kurz in der Notch, der Text bleibt hoechstens eine Zeile lang sichtbar
+/// Messenger -> (Farbe, Adresse der App am Rechner, sonst Webseite). Antworten kann die Notch nicht: Apple gibt
+/// ueber Bluetooth nur „annehmen/ablehnen“ frei, keinen Text (ANCS).
+fn messenger(app: &str) -> (&'static str, &'static str, &'static str) {
+    match app {
+        "WhatsApp" => ("#25a35a", "whatsapp", "https://web.whatsapp.com"),
+        "Telegram" => ("#2a9fd8", "tg", "https://web.telegram.org"),
+        "Signal" => ("#3a76f0", "sgnl", ""),
+        "Discord" => ("#5865f2", "discord", "https://discord.com/channels/@me"),
+        "Slack" => ("#7a3b80", "slack", "https://app.slack.com/client"),
+        "Messenger" => ("#0a7cff", "", "https://www.messenger.com"),
+        "Instagram" => ("#d62976", "", "https://www.instagram.com/direct/inbox/"),
+        // iMessage, Telefon, FaceTime: am PC nur ueber Microsofts Smartphone-Link
+        _ => ("#30a14e", "ms-phone", ""),
+    }
+}
+
+/// Adresse, die den Messenger oeffnet; None, wenn es am Rechner nichts zu oeffnen gibt
+fn messenger_url(app: &str) -> Option<String> {
+    let (_, scheme, web) = messenger(app);
+    if !scheme.is_empty() && crate::open::scheme_known(scheme) {
+        return Some(format!("{scheme}:"));
+    }
+    (!web.is_empty()).then(|| web.to_string())
+}
+
+#[tauri::command]
+pub fn open_messenger(handle: AppHandle, app: String) -> Result<(), String> {
+    use tauri_plugin_opener::OpenerExt;
+    let url = messenger_url(&app).ok_or("nichts zu öffnen")?;
+    handle.opener().open_url(url, None::<&str>).map_err(|e| e.to_string())
+}
+
+/// Nachricht vom iPhone (Bluetooth oder Kurzbefehl): Kapsel unter der Notch, danach ist sie weg
 pub(crate) fn show_message(app: &AppHandle, via: &str, from: &str, text: &str) {
+    use tauri::Emitter;
     let clip = |s: &str, n: usize| -> String {
         let one: String = s.split_whitespace().collect::<Vec<_>>().join(" ");
         if one.chars().count() > n { format!("{}…", one.chars().take(n).collect::<String>().trim_end()) } else { one }
     };
-    let from = clip(from, 60);
-    let mut a = share::act(MSG_ID, if from.is_empty() { via.to_string() } else { from }, clip(text, 160));
-    a.app = via.to_string();
-    a.icon = Some("💬".into());
-    a.color = Some("#30d158".into());
-    a.priority = 8;
-    a.alert = true;
-    a.ttl = Some(12);
-    activities::upsert(app, a);
+    let _ = app.emit(
+        "phone-message",
+        serde_json::json!({ "app": via, "from": clip(from, 60), "text": clip(text, 600), "color": messenger(via).0, "open": messenger_url(via).is_some() }),
+    );
 }
 
 /// Jede Anfrage vom Kurzbefehl oder der App: Adresse, Name, Rolle und Akku merken, „ist da“
@@ -448,14 +475,7 @@ fn text_in(app: &AppHandle, text: &str, clip: bool) -> Response<std::io::Cursor<
         activities::upsert(app, a);
         return json_resp(json!({ "ok": true, "was": "link" }));
     }
-    if let Err(e) = arboard::Clipboard::new().and_then(|mut c| c.set_text(t.to_string())) {
-        return plain(500, &e.to_string());
-    }
-    // clipboard.rs sieht die Aenderung und laesst den Eintrag in die Ablage-Schale fallen
-    let preview: String = t.lines().next().unwrap_or("").chars().take(60).collect();
-    let mut a = share::act(CLIP_ID, "Zwischenablage vom iPhone".into(), preview);
-    a.ttl = Some(4);
-    activities::upsert(app, a);
+    share::text_card(app, if clip { "Zwischenablage vom iPhone" } else { "Text vom iPhone" }.into(), t.to_string());
     json_resp(json!({ "ok": true, "was": "text" }))
 }
 

@@ -40,15 +40,14 @@
         <!-- aufgeklappt -->
         <div class="expanded">
           <nav class="nav">
+            <i class="tab-mark" hidden></i>
             <button class="tab" data-view="home" title="Jetzt">
               <svg data-icon="disc"></svg>
             </button>
+            <button class="tab" data-view="cal" title="Kalender"><span class="cal-ico"></span></button>
             <button class="tab" data-view="tray" title="Ablage">
               <svg data-icon="tray"></svg>
               <b class="badge" hidden></b>
-            </button>
-            <button class="tab" data-view="timer" title="Timer">
-              <svg data-icon="timer"></svg>
             </button>
             <button class="tab" data-view="game" title="Spiel: Programme aufräumen">
               <svg data-icon="apps"></svg>
@@ -67,11 +66,8 @@
             <button class="icon-btn mic-btn" title="Sprachassistent (Strg+Alt+Leertaste)">
               <svg data-icon="mic"></svg>
             </button>
-            <span class="clock"></span>
+            <button class="tab clock" data-view="timer" title="Timer und Pomodoro"></button>
           </nav>
-
-          <!-- Live-Sport: neue Meldung direkt unter der Leiste (sport.ts) -->
-          <div class="sport-banner" hidden></div>
 
           <!-- Sprachassistent -->
           <section class="voice" hidden>
@@ -164,6 +160,9 @@
             <!-- weggeklickte Karten zurueckholen (cards.ts) -->
             <button class="cards-add" title="Ausgeblendete Karten zurückholen" hidden><svg data-icon="plus"></svg></button>
           </div>
+
+          <!-- Kalender (kalender.ts) -->
+          <div class="view v-cal off"></div>
 
           <!-- Spiel: Aufraeum-Bereich (cleanup.ts) -->
           <div class="view v-game">

@@ -2,8 +2,8 @@
  * AirPods-Karte: geht das Case in der Naehe auf, tropft sie aus der Notch (wie die Karte am iPhone, nur von oben).
  * Daten kommen aus airpods.rs. Klick auf „Verbinden“ holt die AirPods an den PC, ohne neu zu koppeln.
  *
- * Fluessig wie der Kreis des Sprachassistenten (bubble.ts): schwarze Formen hinter der Notch mit SVG-Filter,
- * darueber die scharfe Karte mit dem Inhalt.
+ * Hinter der Notch waechst eine schwarze Flaeche hervor, darueber blendet die Karte mit dem Inhalt ein. Die Form der
+ * Notch bleibt dabei, wie sie ist.
  */
 import "./airpods.css";
 
@@ -106,17 +106,10 @@ export class AirPodsCard {
       connected: (d: AirPods) => void;
     },
   ) {
-    const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
-    svg.setAttribute("class", "goo-defs");
-    svg.setAttribute("aria-hidden", "true");
-    svg.innerHTML =
-      '<filter id="ap-goo" x="-20%" y="-20%" width="140%" height="140%" color-interpolation-filters="sRGB">' +
-      '<feGaussianBlur in="SourceGraphic" stdDeviation="9"/>' +
-      '<feColorMatrix values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 24 -11"/></filter>';
     this.goo = document.createElement("div");
     this.goo.className = "ap-goo";
     this.goo.setAttribute("aria-hidden", "true");
-    this.goo.innerHTML = '<i class="ap-stub"></i><i class="ap-drop"></i>';
+    this.goo.innerHTML = '<i class="ap-drop"></i>';
     this.drop = this.goo.querySelector<HTMLElement>(".ap-drop")!;
 
     this.card = document.createElement("section");
@@ -131,7 +124,7 @@ export class AirPodsCard {
       '<button class="ap-act"><span class="ap-label"></span></button>';
     this.act = this.card.querySelector<HTMLButtonElement>(".ap-act")!;
     // Ebene vor der Notch im DOM = dahinter gemalt; Karte danach = davor
-    notch.before(svg, this.goo);
+    notch.before(this.goo);
     notch.after(this.card);
 
     this.card.addEventListener("pointerdown", (e) => {
@@ -177,8 +170,7 @@ export class AirPodsCard {
       : { x: dock === "left" ? notch.x + notch.w - 12 : notch.x + 12, y: innerHeight / 2 };
     const set = (el: HTMLElement, v: Record<string, number>) =>
       Object.entries(v).forEach(([k, n]) => el.style.setProperty(k, `${Math.round(n)}px`));
-    set(this.goo, { "--x": x, "--y": y, "--hx": home.x, "--hy": home.y });
-    set(this.goo, { "--sx": notch.x, "--sy": notch.y, "--sw": notch.w, "--sh": notch.h });
+    set(this.goo, { "--x": x, "--y": y, "--hx": home.x, "--hy": home.y, "--hw": dock === "top" ? 90 : 22, "--hh": dock === "top" ? 22 : 90 });
     set(this.card, { "--x": x, "--y": y });
     this.goo.classList.toggle("hidden", !allowed);
     this.card.classList.toggle("hidden", !allowed);

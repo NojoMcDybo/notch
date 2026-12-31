@@ -1,6 +1,6 @@
 [package]
 name = "notch"
-version = "0.3.14"
+version = "0.3.15"
 description = "Notch - Dynamic-Island-artige Infoanzeige fuer Windows und macOS"
 authors = ["Nojo"]
 edition = "2021"
@@ -68,6 +68,13 @@ features = [
   "Win32_Security",
   "Win32_Security_Cryptography",
   "Win32_UI_Input_XboxController",
+  "Win32_UI_Input",
+  "Win32_Devices_HumanInterfaceDevice",
+  "Win32_Devices_DeviceAndDriverInstallation",
+  "Win32_Storage_FileSystem",
+  "Win32_System_IO",
+  "Win32_System_LibraryLoader",
+  "Win32_Storage_Packaging_Appx",
   "Win32_System_Registry",
   "Win32_UI_Accessibility",
   "Win32_NetworkManagement_IpHelper",
@@ -93,7 +100,7 @@ objc2-app-kit = { version = "0.3", default-features = false, features = ["std", 
 objc2-core-foundation = { version = "0.3", default-features = false, features = ["std", "CFArray", "CFDictionary", "CFString", "CFNumber", "CFBase", "CFCGTypes", "CFURL"] }
 objc2-core-graphics = { version = "0.3", default-features = false, features = ["std", "CGWindow", "CGEvent", "CGEventTypes", "CGDirectDisplay", "CGRemoteOperation", "CGEventSource"] }
 objc2-application-services = { version = "0.3", default-features = false, features = ["std", "libc", "AXUIElement", "AXError", "AXAttributeConstants", "AXActionConstants", "AXRoleConstants", "HIServices", "AXValue"] }
-objc2-game-controller = { version = "0.3", default-features = false, features = ["std", "GCController", "GCExtendedGamepad", "GCControllerButtonInput", "GCControllerDirectionPad", "GCControllerElement", "GCPhysicalInputProfile", "GCControllerAxisInput"] }
+objc2-game-controller = { version = "0.3", default-features = false, features = ["std", "GCController", "GCExtendedGamepad", "GCControllerButtonInput", "GCControllerDirectionPad", "GCControllerElement", "GCPhysicalInputProfile", "GCControllerAxisInput", "GCDevice", "GCDeviceBattery"] }
 objc2-vision = { version = "0.3", default-features = false, features = ["std", "objc2-core-foundation", "VNRequest", "VNRecognizeTextRequest", "VNRequestHandler", "VNObservation", "VNTypes"] }
 # Systemton abgreifen (Musik-Reaktion, Pegel): Loopback ueber Core-Audio-Tap, ab macOS 14.6
 cpal = "0.18"

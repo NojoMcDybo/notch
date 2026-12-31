@@ -154,7 +154,7 @@ Mikrofon-Knopf oben rechts in der aufgeklappten Notch oder Tastenkürzel (Standa
 - Neu kopiert → die Notch fährt kurz auf (~2,3 s): das kopierte Ding fällt von der Bildschirmkante in die Ablage-Schale, die Schale federt, grüner Punkt, Vorschau daneben. Ist die Notch schon offen, rutscht der Eintrag oben in die Liste und der Ablage-Reiter zuckt. Erneutes Kopieren aus dem Verlauf löst nichts aus.
 - Konvertieren: Bilder nativ (PNG, JPG, WEBP, GIF, BMP, TIFF, ICO, ≤ 1600 px). Audio (MP3, M4A, WAV, FLAC, OGG) und Video (MP4, GIF, MP3) über ffmpeg (`winget install Gyan.FFmpeg`, wird auch im winget-Paketordner gefunden). Ergebnis landet neben dem Original, nie überschrieben.
 
-**Timer** (Stoppuhr-Symbol)
+**Timer** (Klick auf die Uhrzeit)
 - Drehräder wie in der iPhone-Uhr (Std./Min./Sek., endlos): ziehen mit Schwung, Mausrad = ein Schritt, Klick auf eine Zahl springt hin; schlichter Start-Knopf, gedämpfte Optik. Letzte Einstellung bleibt gemerkt.
 - Läuft als Activity mit Pause, +1 min, Stopp; Balken gleitet flüssig (`ends_at`); Ton und Aufklappen am Ende
 - **Pomodoro:** Chip „Timer ⇄“ oben im Reiter (wie die Medienquelle im Player) schaltet um. Fokus- und Pausenlänge als zwei
@@ -321,7 +321,7 @@ Herausgeholt bleibt die Notch durchklickbar, Klicks gehen weiter ans Spiel. **Gr
 Einstellungen › **Sport**: oben eine Live-Leiste (Wappen 2:1 Wappen), Lieblingsteams als Wappen (Name im Tooltip; *Hinzufügen* öffnet ein Raster aller Wappen eines Wettbewerbs mit Suche), Wettbewerbe wählen (Bundesliga, 2. Bundesliga, 3. Liga, DFB-Pokal, Frauen-Bundesliga, Länderspiele Deutschland, WM/EM, Champions/Europa/Conference League, Premier League, LaLiga, Serie A, Ligue 1, NFL, NBA, WNBA, NHL, MLB; **Testspiele** der Vereine aus den gewählten Ligen und der Lieblingsteams kommen von selbst dazu), Lieblingsteams stehen immer vorn und in der Mitte, *Alle Spiele* oder *Nur meine Teams*. Überall stehen **Wappen statt Vereinsnamen**; ohne Wappen das Kürzel mit Strich in der Teamfarbe.
 
 - **Kleine Notch:** In der Mitte steht der Spielstand (Wappen `2:2` Wappen `• 68'`). Laufen mehrere Spiele, wechseln sie sich alle 8 s ab (Konferenz); nach einem Tor steht dieses Spiel eine Minute vorn, der Stand leuchtet kurz in der Farbe des Torschützen und sein Wappen hebt sich. Lieblingsteams zusätzlich eine Stunde vor Anpfiff und kurz nach Abpfiff.
-- **Meldungen:** Bei Toren (einstellbar: Toren / Wichtigem / Allem / Nie) klappt die Notch 6,5 s auf; die Meldung schwebt ganz oben als Liquid Glass über einem Licht in der Teamfarbe („Tor! · Machino (Elfmeter) · 68'“, rechts Wappen 2:2 Wappen). Im Vollbild klappt nichts auf; bei *Am Rand* / *Nur anzeigen* zeigt sie 7 s den Spielstand klein (abschaltbar).
+- **Meldungen:** Bei Toren (einstellbar: Toren / Wichtigem / Allem / Nie) rollt links unter der Notch ein Ball heraus und zieht nach rechts eine Kapsel auf: „TOOOOR!“, dann das Team, dann Schütze, Minute und Stand. Im Vollbild klappt nichts auf; bei *Am Rand* / *Nur anzeigen* zeigt sie 7 s den Spielstand klein (abschaltbar).
 - **Aufgeklappt:** Karte mit Wappen, Spielstand und Minute, Ticker (Tore, Karten, Wechsel, Halbzeit, bei angesehenen Spielen auch Chancen, Ecken, Abseits, Videobeweis), weitere laufende Spiele zum Antippen, „Spielseite“ öffnet das Spiel im Browser.
 - **Wurfbild** (Basketball über ESPN, Schalter „Spielfeld: Ballverlauf, Wurfbild“): ganzes Feld, Heim wirft rechts, Gast links; Treffer als Punkt in der Teamfarbe, Fehlwürfe als Kreuz, der letzte Wurf leuchtet auf, die Glaspille nennt ihn („3. 5:12 · Herro · Dreier ✓“). Darunter je Team Würfe (mit Quote), Dreier und Freiwürfe. Beim Ansehen werden einmal alle Würfe des Spiels geladen (ESPN Core, Ort in Fuß, Korb bei y ≈ 1 – gegen die Distanzen im Spieltext geprüft), danach nur neue.
 - Aktualisierungen ändern in der Karte nur Neues: Stand und Minute als Text, neue Tickerzeilen laufen oben ein, Wappen und Spielfeld bleiben stehen.
@@ -349,8 +349,8 @@ Echtes AirDrop geht unter Windows nicht – Apple funkt dafür über ein eigenes
 2. **Ohne App (Browser):** iPhone-Knopf in der Ablage zeigt einen QR-Code. Mit der Kamera scannen → Seite in Safari zum Hochladen (Fotos/Dateien wählen) und zum Laden von Dateien, die man am PC über Rechtsklick › An iPhone senden › **Per QR-Code** anbietet (Fotos: gedrückt halten › Zu Fotos hinzufügen).
 
 3. **Kurzbefehl „Notch“ (ohne App, empfohlen)** (`src-tauri/src/iphone.rs`, Einrichtungsseite `iphone-page.html`): Einstellungen › iPhone › Kurzbefehl › **Einrichten (QR-Code)**. Mit der iPhone-Kamera scannen koppelt das iPhone. Die Adresse für den Kurzbefehl nutzt den Rechnernamen (`http://<PC>.local:53317/k/…`, iOS findet ihn per Bonjour), damit sie eine neue IP übersteht. Die Seite bietet die Adresse zum Kopieren und den fertigen, signierten Kurzbefehl zum Laden (`src-tauri/src/Notch.shortcut`, fragt beim Hinzufügen nach der Adresse; Quelle `tools/shortcuts/notch.cherri`, erzeugt im [Cherri-Playground](https://playground.cherrilang.org) und dort über HubSign signiert, Anleitung im Kopf der Datei). Die Bauanleitung von Hand steht darunter zum Aufklappen.
-   - Teilen-Menü › **Notch**: Dateien landen in der Ablage und im Empfangsordner („3 Fotos vom iPhone“, Dateien innerhalb von 8 s zählen als eine Sendung), ein einzelner Link öffnet sich im Browser, anderer Text kommt in die Zwischenablage.
-   - **Auf Rückseite tippen** (Bedienungshilfen) startet den Kurzbefehl ohne Eingabe: Die Zwischenablage des iPhones landet am PC.
+   - Teilen-Menü › **Notch**: Dateien landen in der Ablage und im Empfangsordner („3 Fotos vom iPhone“, Dateien innerhalb von 8 s zählen als eine Sendung), ein einzelner Link öffnet sich im Browser, anderer Text steht in der Notch zum Kopieren bereit.
+   - **Auf Rückseite tippen** (Bedienungshilfen) startet den Kurzbefehl ohne Eingabe: Die Zwischenablage des iPhones steht in der aufgeklappten Notch zum Kopieren bereit (Klick auf die Zeile); die Zwischenablage am PC bleibt bis dahin unverändert.
    - **Verbindungsanzeige:** Aufgeklappt zeigt eine Karte „iPhone“, ob es im WLAN ist (die Notch löst seine Adresse alle 20 s per ARP neu auf, ohne App, auch gesperrt; nach drei Fehlversuchen „nicht im WLAN · zuletzt …“), dazu den Akku, den der Kurzbefehl bei jeder Anfrage mitschickt (oder eine Automation „WLAN verbunden“ / „Ladegerät“ über `/hallo`). Kommt das iPhone ins WLAN, zeigt die kleine Notch kurz „Verbunden“. Die Karte belegt nie einen Platz in der kleinen Notch.
    - **PC → iPhone:** Ablage › Rechtsklick › An iPhone senden › *iPhone*, Explorer › Senden an › **iPhone (Notch)** (Schalter in Einstellungen › iPhone; legt eine Verknüpfung auf ein kleines PowerShell-Skript an, das die Pfade an `127.0.0.1:47800/iphone` schickt) oder an der iPhone-Karte **Zwischenablage senden**. Die Notch zeigt „Für iPhone bereit“ (1 Std., *Zurücknehmen*), danach „Auf dem iPhone“. Der Kurzbefehl ohne Eingabe fragt zuerst `/abholen`: liegt etwas bereit, holt er es (`/datei/<id>`, Fotos/Videos in die Fotos-App, sonst Sichern-Dialog, Text in die Zwischenablage), sonst schickt er seine Zwischenablage. Dateien werden gestreamt (auch große Videos, ohne sie in den Speicher zu laden). Alle Anfragen des Kurzbefehls stehen ohne Schlüssel in `iphone-log.txt` im App-Ordner.
    - **Mitteilung (optional):** Einstellungen › iPhone › „Mitteilung aufs iPhone (ntfy)“ legt ein zufälliges Thema an (`iphone-ntfy.txt`); die Notch schickt an `ntfy.sh/<thema>` nur „NotchDrop · 2 Fotos“ (nie Namen oder Inhalte; das Symbol der Mitteilung ist auf iOS immer das der ntfy-App) mit Klick-Adresse `shortcuts://run-shortcut?name=Notch`. Auf dem iPhone die App ntfy, Thema von der Einrichtungsseite abonnieren. **NFC:** Automation „NFC“ › Kurzbefehl Notch ausführen = Antippen zum Austauschen.
@@ -368,6 +368,24 @@ Einstellungen › Anzeige › Musik › **Notch reagiert auf Musik**: *Aus* (Sta
 - **Abgriff** (`spectrum.rs`): WASAPI-Loopback genau des Ausgangs, auf dem der Player spielt (z. B. „Sonar - Media“), sonst des Standardausgangs. Läuft nur, wenn die Einstellung an ist, Musik spielt und kein Vollbild-Programm vorne ist; sonst ist der Abgriff geschlossen.
 - **Analyse** (`music_style.rs`, getestet mit künstlichen Signalen): FFT (2048) alle 512 Samples, 24 logarithmische Bänder 40 Hz–16 kHz mit automatischer Aussteuerung; Schläge aus dem pegelrelativen spektralen Fluss (Bass doppelt) mit adaptiver Schwelle und Mindeststärke; Tempo aus der Autokorrelation der erkannten Schläge über 8 s (Halbtempo-Korrektur). Die Schwellen sind Startwerte; das Einstellungsfenster zeigt live Anteile, BPM und Takt.
 - **Zeichnen** (`src/music-react.ts`): fensterfüllender Canvas hinter der Form, Kontur aus der echten Form (inkl. runder Ecken), `requestAnimationFrame` nur solange Daten kommen; bei „Bewegung reduzieren“ aus.
+
+### Controller-Karte
+
+Verbindet sich ein Controller, tropft eine Karte aus der Notch: 3D-Modell (GameSir G7 Pro, Xbox, DualSense, Switch Pro), das jede Eingabe mitmacht, Akku in drei Stufen, Stick-Drift, Vibration, die eigenen Kürzel am Modell, Ausschalten und bei GameSir der Weg zu Nexus. Sie geht nach 15 s von selbst zu und kommt nicht im Vollbild. PlayStation- und Switch-Controller erkennt Windows nicht über XInput: Dort zeigt die Karte Eingaben und Vibration, aber keinen Akku und keine Kürzel; auf dem Mac gibt es keine Vibration und kein Ausschalten.
+
+Die Modelle (`public/controller/`) entstehen mit Blender aus `tools/controller/modelle.py`.
+
+### Maus und Headset
+
+Gleiche Karte für Logitech PRO X Superlight (Akku, DPI, Abtastrate) und Arctis Nova Pro Wireless (Akku, Ersatzakku, Mithören, Abschaltzeit; Geräuschunterdrückung nur Anzeige). Sie erscheint beim Einschalten, beim Laden und ab 15 % Akku. Nur Windows (`src-tauri/src/geraete.rs`, `src/devicecard.ts`, Modelle aus `tools/controller/geraete.py`).
+
+## Mitteilungen
+
+Handy-Nachrichten, Anrufe, Tore und Hinweise kommen als Kapsel unter der Notch (`src/capsule.ts`). Zeigen fährt nur die Kapsel aus und hält sie offen, ein Klick öffnet den Messenger. Im Vollbild kommt nichts. Antworten geht nicht: Apple erlaubt über Bluetooth nur Annehmen und Ablehnen.
+
+## Kalender
+
+Reiter mit Monat und Tag, Abgleich in beide Richtungen über CalDAV (`src-tauri/src/kalender.rs`, `src/ical.ts`, `src/kalender.ts`). Verbinden unter Einstellungen › Kalender mit Apple-ID und app-spezifischem Passwort; es liegt verschlüsselt (DPAPI) auf dem Computer. Serien lassen sich nur als Ganzes auf eine andere Uhrzeit legen oder einzeln ändern, Termine mit Gästen und fremde Kalender nur ansehen.
 
 ## AirPods (Windows)
 
@@ -412,6 +430,7 @@ Die Mac-App (`Notch_<version>_universal.dmg`, Intel und Apple Silicon, ab macOS 
 - `src-tauri/src/share.rs`, `share-page.html` — iPhone-Austausch: LocalSend-Protokoll, Browser-Seite, QR-Code
 - `src-tauri/src/iphone.rs`, `iphone-page.html` — iPhone per Kurzbefehl: Teilen-Menü, Zwischenablage, Verbindungsanzeige (ARP)
 - `src-tauri/src/gamepad.rs` — Controller-Kürzel (XInput)
+- `src-tauri/src/padcard.rs`, `src/padcard.ts`, `src/pad3d.js` — Controller-Karte: Erkennen und Auslesen, Karte, 3D-Zeichner
 - `src-tauri/src/shelf.rs`, `convert.rs` — Ablage und Konvertieren
 - `src-tauri/src/win.rs` — Win32: Cursor, Vollbild, Fensterstile, Fenster nach vorn holen
 - `src/main.ts`, `src/styles.css` — Form, Federanimation, Ansichten

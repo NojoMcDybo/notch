@@ -1,18 +1,19 @@
 /* AirPods-Karte aus der Notch (airpods.ts) */
 
-.ap-goo { position: fixed; inset: 0; pointer-events: none; filter: url(#ap-goo); display: none; }
+/* Koerper der Karte: kommt hinter der Notch hervor. Die Form der Notch selbst bleibt dabei unberuehrt. */
+.ap-goo { position: fixed; inset: 0; pointer-events: none; display: none; }
 .ap-goo.live { display: block; }
 .ap-goo.hidden, .ap-card.hidden { visibility: hidden; }
 .ap-goo i { position: absolute; background: #000; }
-/* Abdruck der Notch in der fluessigen Ebene: daran haengt der Tropfen */
-.ap-stub { left: var(--sx); top: var(--sy); width: var(--sw); height: var(--sh); border-radius: 0 0 14px 14px; }
 .ap-drop {
-  left: calc(var(--hx) - 45px); top: calc(var(--hy) - 11px); width: 90px; height: 22px; border-radius: 30px;
-  transition: left 0.55s var(--settle), top 0.55s var(--settle), width 0.45s var(--settle), height 0.45s var(--settle), border-radius 0.45s var(--settle);
+  left: calc(var(--hx) - var(--hw) / 2); top: calc(var(--hy) - var(--hh) / 2); width: var(--hw); height: var(--hh); border-radius: 11px;
+  /* ueberall dasselbe Tempo, sonst kommt sie schief heraus */
+  transition: left 0.5s var(--settle), top 0.5s var(--settle), width 0.5s var(--settle), height 0.5s var(--settle), border-radius 0.5s var(--settle);
 }
 .ap-goo.out .ap-drop {
-  left: var(--x); top: var(--y); width: 320px; height: 200px; border-radius: 36px;
-  transition: left 0.7s var(--spring), top 0.7s var(--spring), width 0.75s 0.1s var(--spring), height 0.65s 0.1s var(--spring), border-radius 0.6s var(--settle);
+  left: var(--x); top: var(--y); width: 320px; height: 200px; border-radius: 36px; opacity: 0;
+  /* ab 0,7 s verdeckt die Karte ihn vollstaendig: weg, damit er nicht hervorschaut, wenn die Notch die Karte mitnimmt */
+  transition: left 0.7s var(--spring), top 0.7s var(--spring), width 0.7s var(--spring), height 0.7s var(--spring), border-radius 0.6s var(--settle), opacity 0s 0.7s;
 }
 
 /*
@@ -23,13 +24,13 @@
 .ap-card {
   position: fixed; left: var(--x); top: var(--y); width: 320px; height: 200px; border-radius: 36px; background: #000;
   display: none; opacity: 0; pointer-events: none; transform: scale(0.9) translateY(-10px); transform-origin: 50% 0;
-  transition: opacity 0.12s, transform 0.3s var(--settle), left 0.62s var(--settle), top 0.62s var(--settle);
+  transition: opacity 0.12s, transform 0.3s var(--settle), left var(--tw), top var(--th);
 }
 .ap-card.live { display: block; }
 .ap-card.out {
   opacity: 1; transform: none; pointer-events: auto;
   /* erst wenn der Tropfen angekommen ist */
-  transition: opacity 0.22s 0.42s, transform 0.6s 0.36s var(--spring), left 0.62s var(--settle), top 0.62s var(--settle);
+  transition: opacity 0.22s 0.42s, transform 0.6s 0.36s var(--spring), left var(--tw), top var(--th);
 }
 .ap-card > * { position: absolute; }
 

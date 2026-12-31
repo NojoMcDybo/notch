@@ -21,13 +21,13 @@
 .lg-chip .lg-ic { width: 17px; height: 17px; margin-left: 2px; }
 .lg-c-l { flex: 1; min-width: 0; font-weight: 600; overflow: hidden; text-overflow: ellipsis; }
 /* feste Breiten: die kleine Notch ändert ihre Größe nicht bei jeder neuen Zeile (kein Springen, kein Flackern) */
-.lg-mid.full .lg-chip { width: 214px; }
-.lg-mid.shared .lg-chip { width: 168px; }
+.lg-mid .lg-chip { width: 168px; }
 .lg-c-t { flex: none; min-width: 34px; text-align: right; }
-.lg-mid.full .lg-m-goal { width: 104px; }
+.lg-chip.done .lg-c-t { min-width: 0; }
+.lg-mid.full .lg-m-goal { width: 92px; }
 .lg-mid.shared .lg-m-goal { width: 72px; }
 .lg-c-t { font-weight: 700; font-size: 13px; }
-.lg-chip.next .lg-c-l, .lg-chip.clock .lg-c-l { color: #b9c1d2; font-weight: 500; }
+.lg-chip.next .lg-c-l, .lg-chip.gametime .lg-c-l { color: #b9c1d2; font-weight: 500; }
 .lg-chip.soon { background: rgba(240, 211, 143, 0.14); }
 .lg-chip.soon .lg-c-t { color: var(--lg-gold); }
 .lg-chip.up { background: rgba(110, 231, 168, 0.14); color: var(--lg-up); }

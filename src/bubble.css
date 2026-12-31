@@ -1,16 +1,10 @@
 /* Sprachassistent als Kreis neben der Notch (bubble.ts) — schwarz-weiss, je Zustand ein eigenes Punktmuster */
 
-.goo-defs { position: absolute; width: 0; height: 0; }
-
-/* fluessige Ebene: nur waehrend der Assistent laeuft bzw. zurueckfliesst */
-.vgoo { --amp: 0; position: fixed; inset: 0; pointer-events: none; filter: url(#goo); display: none; }
+/* Ebene hinter der Notch: nur waehrend der Assistent laeuft bzw. zurueckfliesst */
+.vgoo { --amp: 0; position: fixed; inset: 0; pointer-events: none; display: none; }
 .vgoo.live { display: block; }
 .vgoo i { position: absolute; background: #000; }
 .vgoo.snap i { transition: none !important; }
-.g-stub {
-  left: var(--sx); top: var(--sy); width: var(--sw); height: var(--sh); border-radius: var(--sr);
-  transition: left 0.62s var(--settle), top 0.62s var(--settle), width 0.62s var(--settle), height 0.62s var(--settle);
-}
 .g-blob {
   left: 0; top: 0; width: var(--d); height: var(--d); border-radius: 50%;
   translate: calc(var(--hx) - var(--d) / 2) calc(var(--hy) - var(--d) / 2);
@@ -20,12 +14,7 @@
   transition: scale 0.09s linear;
 }
 .vgoo.out .g-blob { translate: calc(var(--tx) - var(--d) / 2) calc(var(--ty) - var(--d) / 2); }
-/* Wulst am Notch-Rand, aus dem der Tropfen waechst (nur waehrend drip() sichtbar) */
-.g-bulge {
-  left: calc(var(--bx) - var(--d) * 0.45); top: calc(var(--by) - var(--d) * 0.45);
-  width: calc(var(--d) * 0.9); height: calc(var(--d) * 0.9); border-radius: 50%;
-  transform: scale(0);
-}
+.vgoo.rest .g-blob { transition: scale 0.09s linear, translate var(--tt); }
 /* Zustandswechsel: kurz gestaucht, dann zurueck (Rueckmeldung „jetzt passiert etwas anderes“) */
 .vgoo.kick .g-blob { animation: vb-squish 0.42s cubic-bezier(0.3, 1.6, 0.5, 1); }
 @keyframes vb-squish { 0% { transform: scale(1.18, 0.84); } 45% { transform: scale(0.93, 1.07); } 100% { transform: none; } }
@@ -39,9 +28,9 @@
   border-radius: 50%;
   opacity: 0; pointer-events: none;
   transform: scale(0.6);
-  transition: opacity 0.18s, transform 0.25s, left 0.62s var(--settle), top 0.62s var(--settle);
+  transition: opacity 0.18s, transform 0.25s, left var(--tw), top var(--th);
 }
-.vbub.out { opacity: 1; transform: scale(calc(1 + var(--amp) * 0.16)); pointer-events: auto; cursor: pointer; transition: opacity 0.3s 0.7s, transform 0.09s linear, left 0.62s var(--settle), top 0.62s var(--settle); }
+.vbub.out { opacity: 1; transform: scale(calc(1 + var(--amp) * 0.16)); pointer-events: auto; cursor: pointer; transition: opacity 0.3s 0.7s, transform 0.09s linear, left var(--tw), top var(--th); }
 
 /* acht Punkte im Kreis angeordnet (--i), je Zustand anders bewegt */
 .vb-dots { position: absolute; inset: 0; }
@@ -90,7 +79,7 @@
 
 @media (prefers-reduced-motion: reduce) {
   .vbub *, .vgoo.kick .g-blob { animation: none !important; }
-  .g-blob, .vgoo.out .g-blob { transition: none; }
+  .g-blob, .vgoo.rest .g-blob { transition: none; }
 }
 
 /* Notch federt beim Abtropfen mit (drip): von der Bildschirmkante aus, an der sie haengt */

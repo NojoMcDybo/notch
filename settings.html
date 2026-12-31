@@ -92,6 +92,31 @@
           <div class="share-options"></div>
         </div>
 
+        <!-- Kalender: Konto verbinden (kalender.rs) -->
+        <div class="pane" data-pane="cal" hidden>
+          <div class="cal-form">
+            <label class="field">Apple-ID (E-Mail)
+              <input class="text-input cal-user" type="email" autocomplete="off" spellcheck="false" placeholder="name@icloud.com">
+            </label>
+            <label class="field">App-spezifisches Passwort
+              <input class="text-input cal-pass" type="password" autocomplete="off" spellcheck="false" placeholder="xxxx-xxxx-xxxx-xxxx">
+              <small>Nicht dein normales Apple-Passwort. Auf der Apple-Seite unter „Anmeldung und Sicherheit“ › „App-spezifische Passwörter“ eins für die Notch anlegen und hier einfügen. Du kannst es dort jederzeit widerrufen.</small>
+            </label>
+            <div class="button-row"><button class="button secondary cal-apple">Apple-Seite öffnen</button></div>
+            <details class="field">
+              <summary>Anderer Kalender-Server</summary>
+              <input class="text-input cal-server" type="text" autocomplete="off" spellcheck="false" aria-label="Server-Adresse" placeholder="leer lassen für iCloud">
+              <small>Für Nextcloud und andere Dienste mit CalDAV: deren Adresse eintragen, dazu oben Benutzername und Passwort. Google geht auf diesem Weg nicht.</small>
+            </details>
+          </div>
+          <div class="field"><small class="key-status cal-status" role="status">–</small></div>
+          <div class="button-row">
+            <button class="button primary cal-save">Verbinden</button>
+            <button class="button secondary cal-remove" hidden>Trennen</button>
+          </div>
+          <p class="fine">Das Passwort liegt verschlüsselt auf diesem Computer und geht nur an deinen Kalender-Server.</p>
+        </div>
+
         <!-- App -->
         <div class="pane" data-pane="app" hidden>
           <div class="profile-card">

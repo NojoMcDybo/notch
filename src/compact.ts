@@ -239,7 +239,8 @@ export function build(lead: HTMLElement, trail: HTMLElement, p: Plan, s: Compact
 export function needed(lead: HTMLElement, trail: HTMLElement, side: boolean, base: number, mid?: HTMLElement) {
   const GAP = 56; // Luft in der Mitte, damit links und rechts als zwei Dinge lesbar bleiben
   const PAD = 22;
-  const sz = (e: HTMLElement) => (side ? e.offsetHeight : e.offsetWidth);
+  // leere Plaetze zaehlen nicht (sie haben trotzdem einen Innenabstand)
+  const sz = (e: HTMLElement) => (!e.childElementCount ? 0 : side ? e.offsetHeight : e.offsetWidth);
   const m = mid?.childElementCount ? sz(mid) : 0;
   const n = m
     ? 2 * Math.max(sz(lead), sz(trail)) + m + PAD + (lead.childElementCount || trail.childElementCount ? 2 * 14 : 24)

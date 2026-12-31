@@ -10,6 +10,8 @@
  * - Gespeichert in config.json -> "cards" (lib.rs: cards_get / cards_set).
  */
 
+import { follow } from "./glide";
+
 export type HiddenCard = { id: string; label: string; seen: number };
 export type CardsState = { order: string[]; hidden: HiddenCard[] };
 
@@ -58,6 +60,8 @@ export class Deck {
   /** sichtbare Karten in der angezeigten Reihenfolge */
   private seq: HTMLElement[] = [];
   private shown = new Set<HTMLElement>();
+  /** Lage nach dem letzten Aufbau */
+  private tops = new Map<HTMLElement, number>();
   private ready = false;
   private drag: Drag | null = null;
 
@@ -95,6 +99,9 @@ export class Deck {
   }
 
   private apply(seq: HTMLElement[]) {
+    // kommt oder geht eine Karte, gleiten die anderen auf ihren neuen Platz
+    const same = seq.length === this.shown.size && seq.every((e) => this.shown.has(e));
+    const stay = this.ready && !same && !this.drag ? seq.filter((e) => this.tops.has(e)).map((e) => ({ e, y: this.tops.get(e)! })) : [];
     this.seq = seq;
     seq.forEach((e, i) => {
       e.classList.add("card");
@@ -115,12 +122,14 @@ export class Deck {
     }
     this.shown = now;
     this.ready = true;
+    follow(stay);
+    this.tops = new Map(this.box.offsetParent ? seq.map((e) => [e, e.offsetTop]) : []);
   }
 
   /** Karte weich ausblenden, danach `done` (dort wird sie wirklich versteckt) */
   static fadeOut(e: HTMLElement, done: () => void) {
     if (matchMedia("(prefers-reduced-motion: reduce)").matches) { done(); return; }
-    e.animate([{ opacity: 1, scale: "1" }, { opacity: 0, scale: "0.96" }], { duration: 170, easing: "ease-in", fill: "forwards" })
+    e.animate([{ opacity: 1, transform: "none" }, { opacity: 0, transform: "translateX(56px)" }], { duration: 130, easing: "ease-out", fill: "forwards" })
       .finished.then(() => { finish(); }, finish);
     let fired = false;
     function finish() { if (fired) return; fired = true; done(); e.getAnimations().forEach((a) => a.cancel()); }

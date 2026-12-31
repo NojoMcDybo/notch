@@ -49,6 +49,26 @@ pub fn open_target(app: &AppHandle, target: &str) -> Result<(), String> {
     app.opener().open_path(t, None::<&str>).map_err(|e| e.to_string())
 }
 
+/// Ist am Rechner ein Programm fuer `name:` angemeldet? (sonst boete Windows den Store an)
+#[cfg(windows)]
+pub fn scheme_known(name: &str) -> bool {
+    use windows::core::HSTRING;
+    use windows::Win32::System::Registry::{RegCloseKey, RegOpenKeyExW, HKEY, HKEY_CLASSES_ROOT, KEY_READ};
+    let mut k = HKEY::default();
+    unsafe {
+        let ok = RegOpenKeyExW(HKEY_CLASSES_ROOT, &HSTRING::from(name), Some(0), KEY_READ, &mut k).is_ok();
+        if ok {
+            let _ = RegCloseKey(k);
+        }
+        ok
+    }
+}
+#[cfg(target_os = "macos")]
+pub fn scheme_known(name: &str) -> bool {
+    let url = objc2_foundation::NSURL::URLWithString(&objc2_foundation::NSString::from_str(&format!("{name}:")));
+    url.is_some_and(|u| objc2_app_kit::NSWorkspace::sharedWorkspace().URLForApplicationToOpenURL(&u).is_some())
+}
+
 #[tauri::command]
 pub fn open(app: AppHandle, target: String) -> Result<(), String> {
     open_target(&app, &target)

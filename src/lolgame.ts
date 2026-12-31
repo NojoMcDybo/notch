@@ -100,7 +100,7 @@ const WAVE_ICON: Record<WaveKind, LolIcon> = { melee: "melee", cannon: "cannon",
 function waveLabel(w: LolWave) {
   const k = waveKind(w);
   if (k === "super" && w.esup.length) return `Supers ${lanes(w.sup)} · enemy ${lanes(w.esup)}`;
-  return k === "super" ? `Super minions ${lanes(w.sup)}` : k === "cannon" ? "Cannon wave" : k === "esuper" ? `Enemy supers ${lanes(w.esup)}` : "Minion wave";
+  return k === "super" ? `Supers ${lanes(w.sup)}` : k === "cannon" ? "Cannon wave" : k === "esuper" ? `Enemy supers ${lanes(w.esup)}` : "Minion wave";
 }
 function portrait(k: WaveKind, cls = "lg-wv") {
   const i = mk("span", `${cls} ${k}`);
@@ -110,7 +110,7 @@ function portrait(k: WaveKind, cls = "lg-wv") {
 
 // ---------- Was gerade zählt ----------
 
-type Pick = { tone: "dead" | "wave" | "cannon" | "super" | "esuper" | "done" | "lost" | "soon" | "up" | "next" | "clock"; icon: HTMLElement; label: string; time?: string };
+type Pick = { tone: "dead" | "wave" | "cannon" | "super" | "esuper" | "done" | "lost" | "soon" | "up" | "next" | "gametime"; icon: HTMLElement; label: string; time?: string };
 
 /** das Wichtigste jetzt (für die kleine Notch) */
 export function lgPick(d: LolGame, now = lgNow(d)): Pick {
@@ -134,7 +134,8 @@ export function lgPick(d: LolGame, now = lgNow(d)): Pick {
   if (up) return { tone: "up", icon: objIcon(up), label: `${objName(up)} ${up.key === "grubs" ? "are" : "is"} up`, time: up.left && up.left < 3 ? `${up.left} left` : undefined };
   const next = objs.filter((o) => o.at > now).sort((a, b) => a.at - b.at)[0];
   if (next) return { tone: "next", icon: objIcon(next), label: objName(next), time: mmss(next.at - now) };
-  return { tone: "clock", icon: mk("span", "lg-dot"), label: "Game time", time: mmss(now) };
+  // nicht "clock": so heißt die Uhr der Notch, tickClock() würde den Inhalt überschreiben
+  return { tone: "gametime", icon: mk("span", "lg-dot"), label: "Game time", time: mmss(now) };
 }
 
 // ---------- CS-Ziel ----------

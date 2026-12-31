@@ -1,10 +1,15 @@
 :root {
+  /* Tempo der Notch-Form (Breite, Hoehe): Karten und Sprachkreis, die an ihr haengen, laufen mit denselben Werten mit */
+  --tw: 0.62s var(--settle);
+  --th: 0.62s var(--settle);
   --spring: linear(0, 0.0336, 0.1191, 0.236, 0.3677, 0.5017, 0.6286, 0.7426, 0.84, 0.9194, 0.9811, 1.0261,
     1.0564, 1.0744, 1.0825, 1.083, 1.078, 1.0695, 1.0591, 1.0479, 1.0369, 1.0267, 1.0177, 1.0103, 1.0043,
     0.9998, 0.9966, 0.9945, 0.9934, 0.993, 0.9932, 0.9938, 0.9946, 0.9955, 0.9964, 0.9973, 0.9981, 0.9988,
     0.9994, 0.9998, 1);
   --settle: linear(0, 0.0546, 0.1774, 0.3246, 0.4704, 0.6009, 0.7104, 0.7978, 0.8646, 0.9138, 0.9488, 0.9725,
     0.988, 0.9975, 1.0028, 1.0054, 1.0063, 1.0061, 1.0054, 1.0045, 1.0036, 1.0027, 1.002, 1.0014, 1.001, 1);
+  /* ohne Ueberschwingen: Elemente, die gleiten (glide.ts) */
+  --calm: linear(0, 0.0563, 0.1769, 0.3156, 0.4488, 0.5663, 0.6645, 0.744, 0.8067, 0.8554, 0.8926, 0.9208, 0.9418, 0.9575, 0.9691, 0.9776, 0.9838, 0.9883, 0.9916, 0.994, 0.9957, 0.9969, 0.9978, 0.9984, 0.9989, 1);
   --fg: #f5f5f7;
   --fg2: rgba(255, 255, 255, 0.55);
   --fg3: rgba(255, 255, 255, 0.22);
@@ -36,7 +41,13 @@ button {
 }
 svg { display: block; }
 
+body[data-state="expanded"] { --tw: 0.7s var(--spring); --th: 0.55s var(--spring); }
+body[data-state="clip"] { --tw: 0.6s var(--spring); --th: 0.5s var(--spring); }
+
 /* ---------- Form ---------- */
+
+/* als Laenge angemeldet, damit die Hohlkehlen samt Verlauf mitwachsen, statt sich kurz von der Notch zu loesen */
+@property --e { syntax: "<length>"; inherits: true; initial-value: 10px; }
 
 #notch {
   --w: 190px; --h: 30px; --r: 10px; --e: 10px;
@@ -46,17 +57,15 @@ svg { display: block; }
   width: var(--w);
   height: var(--h);
   transform: translateX(-50%);
-  transition:
-    width 0.62s var(--settle),
-    height 0.62s var(--settle),
-    transform 0.4s var(--settle);
+  transition: width var(--tw), height var(--th), --e var(--tw), transform 0.4s var(--settle);
 }
-#notch[data-state="expanded"] {
-  transition:
-    width 0.7s var(--spring),
-    height 0.55s var(--spring),
-    transform 0.4s var(--settle);
-}
+/* Reserve hinter der Bildschirmkante: federt die Notch beim Herausfahren ein Stueck zu weit, blitzt oben nichts durch */
+#notch::before { content: ""; position: absolute; left: calc(-1 * var(--e)); right: calc(-1 * var(--e)); bottom: 100%; height: 12px; background: #000; }
+.shape { box-shadow: var(--nx, 0) var(--ny, -1px) #000; } /* deckt die Naht zur Reserve */
+#notch[data-dock="left"]::before, #notch[data-dock="right"]::before { inset: calc(-1 * var(--e)) 100% calc(-1 * var(--e)) auto; width: 12px; height: auto; }
+#notch[data-dock="right"]::before { left: 100%; right: auto; }
+#notch[data-dock="left"] { --nx: -1px; --ny: 0; }
+#notch[data-dock="right"] { --nx: 1px; --ny: 0; }
 #notch.gone { transform: translate(-50%, calc(-100% - 12px)); }
 
 .shape {
@@ -74,7 +83,6 @@ svg { display: block; }
   top: 0;
   width: var(--e);
   height: var(--e);
-  transition: width 0.5s var(--settle), height 0.5s var(--settle);
 }
 .ear.l { left: calc(-1 * var(--e) + 0.5px); background: radial-gradient(circle at 0 100%, transparent calc(var(--e) - 0.6px), #000 var(--e)); }
 .ear.r { right: calc(-1 * var(--e) + 0.5px); background: radial-gradient(circle at 100% 100%, transparent calc(var(--e) - 0.6px), #000 var(--e)); }
@@ -90,6 +98,9 @@ svg { display: block; }
   pointer-events: none;
 }
 #notch[data-state="compact"] .compact { opacity: 1; transition: opacity 0.25s 0.18s; }
+.compact { overflow: hidden; }
+/* so hoch wie die kleine Notch: beim Zuklappen steht der Inhalt gleich an seinem Platz */
+#notch[data-dock="top"] .compact { bottom: auto; height: 34px; }
 
 /* ---------- Aufgeklappt ---------- */
 
@@ -115,8 +126,12 @@ svg { display: block; }
   transition: opacity 0.3s 0.12s, transform 0.6s 0.05s var(--spring);
 }
 
+/* oben angedockt gleiten die Teile einzeln (glide.ts): die Flaeche selbst bleibt stehen, bis sie angekommen sind */
+#notch[data-dock="top"] .expanded { transform: none; transition: opacity 0s 0.5s; }
+#notch[data-dock="top"][data-state="expanded"] .expanded { transition: none; }
+
 /* Kopfzeile */
-.nav { display: flex; align-items: center; gap: 2px; height: 30px; margin-bottom: 8px; }
+.nav { position: relative; display: flex; align-items: center; gap: 2px; height: 30px; margin-bottom: 8px; }
 .nav .spacer, .fb-row .spacer { flex: 1; }
 .tab, .icon-btn {
   position: relative;
@@ -134,10 +149,13 @@ svg { display: block; }
 #notch[data-view="home"] .tab[data-view="home"],
 #notch[data-view="tray"] .tab[data-view="tray"],
 #notch[data-view="timer"] .tab[data-view="timer"],
-#notch[data-view="game"] .tab[data-view="game"] { color: var(--fg); background: rgba(255, 255, 255, 0.13); }
+#notch[data-view="game"] .tab[data-view="game"] { color: var(--fg); background: none; }
+.tab-mark { position: absolute; left: 0; top: 0; width: 30px; height: 30px; border-radius: 15px; background: rgba(255, 255, 255, 0.13); }
+.tab-mark[hidden] { display: none; }
 .badge { position: absolute; top: 0; right: -3px; min-width: 13px; height: 13px; padding: 0 3px; border-radius: 7px; background: #fff; color: #000; font: 700 8.5px/13px system-ui; text-align: center; box-shadow: 0 0 0 2px #000; }
 .badge[hidden] { display: none; }
-.clock { color: var(--fg2); font-variant-numeric: tabular-nums; padding-left: 8px; }
+/* Uhrzeit = Knopf zum Timer */
+.tab.clock { display: block; width: auto; margin: 0 -10px 0 2px; padding: 0 10px; border-radius: 15px; line-height: 30px; font-variant-numeric: tabular-nums; }
 
 .view { display: none; flex-direction: column; gap: 12px; }
 #notch[data-view="home"] .v-home,
@@ -148,7 +166,7 @@ svg { display: block; }
 /* Player */
 .player { display: grid; grid-template-columns: 72px 1fr auto; gap: 14px; align-items: center; }
 .player[hidden], .idle-info[hidden] { display: none; }
-.cover-btn { --cover: 72px; width: 72px; height: 72px; justify-self: center; border-radius: 7px; overflow: hidden; transition: transform 0.2s var(--settle), box-shadow 0.2s; box-shadow: 0 6px 24px -6px color-mix(in srgb, var(--accent) 55%, transparent); }
+.cover-btn { position: relative; --cover: 72px; width: 72px; height: 72px; justify-self: center; border-radius: 7px; overflow: hidden; transition: transform 0.2s var(--settle), box-shadow 0.2s; box-shadow: 0 6px 24px -6px color-mix(in srgb, var(--accent) 55%, transparent); }
 .cover-btn:hover { transform: scale(1.04); }
 .cover-btn:active { transform: scale(0.96); }
 .cover { width: 100%; height: 100%; object-fit: contain; background: #1c1c1e; display: block; }
@@ -254,8 +272,8 @@ svg { display: block; }
 .card.lifting::before, .cards.dragging .card.sep::before { opacity: 0; }
 .cards.dragging .card:not(.lifting) { transition: opacity 0.2s; opacity: 0.78; }
 .cards.dragging, .cards.dragging * { cursor: grabbing; }
-.card.enter { animation: card-in 0.55s var(--spring) both; }
-@keyframes card-in { from { opacity: 0; scale: 0.96; translate: 0 -6px; } to { opacity: 1; scale: 1; translate: 0 0; } }
+.card.enter { animation: card-in 0.46s 0.09s var(--calm) backwards; }
+@keyframes card-in { from { opacity: 0; transform: translateX(56px); } 50% { opacity: 1; } }
 /* LoL, Profispiel, Sport: Huelle mit eigenem x oben rechts */
 .slot-card .card-x { position: absolute; top: -4px; right: -6px; z-index: 3; width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center; background: #2c2c2e; color: var(--fg2); opacity: 0; transform: scale(0.7); transition: opacity 0.15s, transform 0.15s; }
 .slot-card .card-x svg { width: 10px; height: 10px; fill: currentColor; }
@@ -281,6 +299,10 @@ svg { display: block; }
 .act-text { min-width: 0; }
 .act-title { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .act-sub { color: var(--fg2); font-size: 11.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* Text vom iPhone: bis zu drei Zeilen lesen, Klick auf die Zeile kopiert */
+.act[data-id="notch:share:text"] { cursor: pointer; }
+.act[data-id="notch:share:text"]:hover { background: var(--hover); }
+.act[data-id="notch:share:text"] .act-sub { white-space: pre-line; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow-wrap: anywhere; }
 .act-val { color: var(--accent); font-size: 21px; font-weight: 600; font-variant-numeric: tabular-nums; padding-right: 2px; }
 .act-val small { color: var(--fg2); font-size: 11px; font-weight: 400; margin-left: 3px; }
 .act-x { position: absolute; top: -2px; right: -4px; width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center; background: #2c2c2e; color: var(--fg2); opacity: 0; transform: scale(0.7); transition: opacity 0.15s, transform 0.15s; }
@@ -378,7 +400,7 @@ svg { display: block; }
 #notch[data-dock="left"] .view, #notch[data-dock="right"] .view { display: flex; }
 #notch[data-dock="left"] .v-tray, #notch[data-dock="right"] .v-tray,
 #notch[data-dock="left"] .v-timer, #notch[data-dock="right"] .v-timer { margin-top: 16px; padding-top: 14px; border-top: 1px solid rgba(255, 255, 255, 0.08); }
-#notch[data-dock="left"] .clock, #notch[data-dock="right"] .clock { font-size: 22px; font-weight: 600; color: var(--fg); padding-left: 0; order: -1; }
+#notch[data-dock="left"] .clock, #notch[data-dock="right"] .clock { display: block; pointer-events: none; font-size: 22px; font-weight: 600; color: var(--fg); margin: 0; padding: 0; order: -1; }
 #notch[data-dock="left"] .nav .spacer, #notch[data-dock="right"] .nav .spacer { order: 0; }
 #notch[data-dock="left"] .idle-info, #notch[data-dock="right"] .idle-info { display: none; }
 #notch[data-dock="left"] .player, #notch[data-dock="right"] .player { grid-template-columns: 64px 1fr; }
@@ -481,9 +503,6 @@ svg { display: block; }
 .clip.copied .clip-done { opacity: 1; }
 
 /* ---------- Kurz beim Kopieren: Inhalt faellt in die Ablage ---------- */
-#notch[data-state="clip"] {
-  transition: width 0.6s var(--spring), height 0.5s var(--spring), transform 0.4s var(--settle);
-}
 .clip-peek { position: absolute; inset: 0; display: flex; align-items: center; gap: 11px; padding: 0 16px 0 14px; opacity: 0; pointer-events: none; transition: opacity 0.12s; }
 #notch[data-state="clip"] .clip-peek { opacity: 1; transition: opacity 0.22s 0.1s; }
 .cp-tray { position: relative; flex: none; width: 26px; height: 26px; color: var(--fg); transform-origin: 50% 90%; }
@@ -581,25 +600,7 @@ canvas.react { position: fixed; inset: 0; width: 100%; height: 100%; pointer-eve
 .crest.mono { width: auto; min-width: 18px; padding: 0 2px 1px; font-size: 9.5px; font-weight: 700; letter-spacing: 0.02em; box-shadow: inset 0 -2px 0 var(--c); }
 .crest.lit { transform: scale(1.14); filter: drop-shadow(0 0 7px var(--c)); }
 
-/* Meldung direkt unter der Leiste: Glas ueber einem Licht in der Teamfarbe */
-.sport-banner[hidden], .sport-slot[hidden] { display: none; }
-.sp-news-wrap { --c: #fff; position: relative; margin: 0 0 10px; animation: spn-in 0.65s var(--spring) both; }
-.spn-glow { position: absolute; inset: 2px 8%; border-radius: 50%; pointer-events: none; background: radial-gradient(closest-side, color-mix(in srgb, var(--c) 75%, transparent), transparent); filter: blur(12px); opacity: 0.6; animation: spn-glow 2.6s ease-in-out infinite alternate; }
-@keyframes spn-glow { from { transform: scaleX(0.82); opacity: 0.42; } to { transform: scaleX(1.06); opacity: 0.72; } }
-.sp-news { position: relative; display: grid; grid-template-columns: 34px 1fr auto; align-items: center; gap: 10px; padding: 9px 12px; border-radius: 18px; overflow: hidden; background: color-mix(in srgb, var(--c) 20%, #111); }
-.sp-news.n-liquid { --n-lq-tint: color-mix(in srgb, var(--c) 9%, rgba(16, 16, 18, 0.42)); --n-lq-soft: blur(7px) saturate(190%); }
-.spn-shine { position: absolute; inset: 0; z-index: 1; pointer-events: none; background: linear-gradient(100deg, transparent 30%, rgba(255, 255, 255, 0.2) 50%, transparent 70%); transform: translateX(-100%); animation: spn-shine 1.4s 0.35s ease-out; }
-.sp-news .tk-i { width: 34px; height: 34px; display: grid; place-items: center; border-radius: 50%; font-size: 19px; background: color-mix(in srgb, var(--c) 22%, transparent); color: var(--c); }
-.sp-news.big .tk-i { animation: spn-pop 0.9s var(--spring) 0.15s both; }
-.spn-body { min-width: 0; }
-.spn-body b { display: block; font-size: 15px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.spn-body span { display: block; color: var(--fg2); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.spn-score { display: flex; align-items: center; gap: 7px; font-variant-numeric: tabular-nums; }
-.spn-score b { font-size: 21px; font-weight: 700; }
-.spn-score .crest { width: 24px; height: 24px; }
-@keyframes spn-in { from { opacity: 0; transform: translateY(-10px) scale(0.96); } to { opacity: 1; transform: none; } }
-@keyframes spn-shine { to { transform: translateX(100%); } }
-@keyframes spn-pop { 0% { transform: scale(0.4) rotate(-30deg); } 100% { transform: none; } }
+.sport-slot[hidden] { display: none; }
 
 /* Karte */
 .sport-slot { padding-top: 2px; }
@@ -637,11 +638,9 @@ canvas.react { position: fixed; inset: 0; width: 100%; height: 100%; pointer-eve
 .sp-ticker li.big .tk-t b { color: var(--c); }
 .tk-i { text-align: center; font-size: 11px; color: var(--c); line-height: 1; }
 .tk-i svg { width: 12px; height: 12px; display: inline-block; vertical-align: -2px; }
-.sp-news .tk-i svg { width: 22px; height: 22px; }
 .tk-i.k-yellow::before, .tk-i.k-red::before { content: ""; display: inline-block; width: 8px; height: 11px; border-radius: 1.5px; background: #ffd60a; vertical-align: -1px; }
 .tk-i.k-red::before { background: #ff453a; }
 .tk-i.k-var { font-size: 7.5px; font-weight: 800; border: 1px solid currentColor; border-radius: 3px; padding: 1px 2px; }
-.sp-news .tk-i.k-yellow::before, .sp-news .tk-i.k-red::before { width: 13px; height: 18px; }
 
 /* weitere laufende Spiele: Glaspillen mit Wappen 1:0 Wappen */
 .sp-more { display: flex; flex-wrap: wrap; gap: 5px; }
@@ -718,7 +717,7 @@ canvas.react { position: fixed; inset: 0; width: 100%; height: 100%; pointer-eve
 .ct-cell b { color: var(--fg); font-weight: 600; }
 .ct-cell i { font-style: normal; font-size: 9.5px; }
 @media (prefers-reduced-motion: reduce) {
-  .sp-news-wrap, .spn-glow, .spn-shine, .sp-news.big .tk-i, .sp-ticker li:first-child, .net.hit, .pitch.goal .pitch-svg, .shot.new circle, .shot.new path { animation: none; }
+  .sp-ticker li:first-child, .net.hit, .pitch.goal .pitch-svg, .shot.new circle, .shot.new path { animation: none; }
   .actor, .crest { transition: none; }
 }
 

@@ -1,0 +1,31 @@
+/* Controller-Karte (padcard.ts): Ebenen, Tropfen und Schliessen-Knopf wie die AirPods-Karte (airpods.css), nur hoeher */
+
+.pc-goo.out .ap-drop { height: 292px; }
+.ap-card.pc-card { height: 292px; }
+
+.pc-title, .pc-status { left: 20px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pc-title { top: 16px; width: 206px; font-size: 16px; line-height: 20px; }
+.pc-status { top: 37px; width: 206px; line-height: 16px; color: var(--fg2); }
+
+/* XInput kennt nur Stufen, keine Prozent: deshalb drei Felder. Mitte auf Hoehe des Schliessen-Knopfs */
+.pc-bat { left: 236px; top: 30.5px; width: 22px; height: 11px; padding: 1px; display: flex; gap: 1px; border: 1px solid #ffffff66; border-radius: 3px; }
+.pc-bat[hidden] { display: none; }
+.pc-bat::after { content: ""; position: absolute; right: -3px; top: 3px; width: 2px; height: 3px; background: #ffffff66; }
+.pc-bat i { flex: 1; border-radius: 1px; background: #ffffff1f; }
+.pc-bat i.f { background: #30d158; }
+.pc-bat.low i.f { background: #ff453a; }
+
+.pc-tile { left: 16px; top: 64px; width: 288px; height: 152px; border-radius: 20px; overflow: hidden; background: radial-gradient(75% 60% at 50% 96%, #34363d, transparent), #131315; }
+.pc-tile canvas { display: block; width: 288px; height: 152px; }
+
+.pc-acts { left: 16px; right: 16px; bottom: 16px; height: 52px; display: flex; gap: 8px; }
+.pc-acts button { flex: 1 1 0; min-width: 0; display: grid; justify-items: center; align-content: center; gap: 3px; border-radius: 16px; background: #1c1c1f; color: #d5d5da; font-size: 10.5px; cursor: pointer; transition: background 0.15s; }
+.pc-acts button[hidden] { display: none; }
+.pc-acts button:hover { background: #2c2c30; }
+.pc-acts button.on { background: #fff; color: #000; }
+.pc-acts svg { width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+
+/* Maus und Headset (devicecard.ts): genaue Prozent statt Stufen, Werte in den Knoepfen */
+.dv-card .pc-bat i { flex: none; width: var(--p); max-width: 18px; transition: width 0.5s var(--settle); }
+.pc-acts button b { font-size: 14px; line-height: 19px; font-weight: 600; color: #fff; font-variant-numeric: tabular-nums; }
+.pc-acts button[disabled] { cursor: default; background: #131315; }

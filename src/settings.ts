@@ -540,8 +540,10 @@ function syncSegs() {
 
 // ---------- Seitenleiste wie in den iPad-Einstellungen ----------
 
+const ICON_CAL = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><rect x="4" y="5" width="16" height="15" rx="3.5"/><path d="M4 9.5h16M8.5 3v3.5M15.5 3v3.5"/></svg>';
+
 /** Bereiche: Symbol im farbigen Quadrat, Kopfkarte rechts, Suchwoerter fuer das Suchfeld. Leere Zeile = neue Gruppe. */
-const SECTIONS: { tab: string; label: string; icon: IconName; color: string; desc: string; words: string; group: number }[] = [
+const SECTIONS: { tab: string; label: string; icon: IconName; svg?: string; color: string; desc: string; words: string; group: number }[] = [
   { tab: "display", label: "Anzeige", icon: "widget", color: "#5e5ce6", group: 0,
     desc: "Was die kleine Notch zeigt: Rangliste der Quellen, wie viele gleichzeitig, Vorschau zum Ausprobieren.",
     words: "kleine notch rangliste quellen musik puls blutzucker timer folio spielzeit vorschau reagiert" },
@@ -549,11 +551,14 @@ const SECTIONS: { tab: string; label: string; icon: IconName; color: string; des
     desc: "An welcher Bildschirmkante die Notch sitzt und wie sie sich bei Vollbild-Programmen verhält.",
     words: "kante oben links rechts vollbild ausblenden am rand nur anzeigen" },
   { tab: "sport", label: "Sport", icon: "ball", color: "#30d158", group: 1,
-    desc: "Live-Spielstände in der Notch: Wettbewerbe, Lieblingsteams und wann sie bei Toren aufklappt.",
+    desc: "Live-Spielstände in der Notch: Wettbewerbe, Lieblingsteams und wann eine Kapsel unter der Notch erscheint.",
     words: "fussball fußball live spielstand teams wappen liga bundesliga tor meldungen arena nba nfl" },
   { tab: "share", label: "iPhone", icon: "phone", color: "#0a84ff", group: 1,
     desc: "NotchDrop: Fotos, Dateien und Zwischenablage zwischen iPhone und PC austauschen, über dein WLAN.",
     words: "iphone notchdrop kurzbefehl localsend qr airdrop teilen ntfy mitteilung explorer senden an empfangen ordner zwischenablage" },
+  { tab: "cal", label: "Kalender", icon: "widget", svg: ICON_CAL, color: "#ff453a", group: 1,
+    desc: "Termine aus deinem Apple-Kalender in der Notch: ansehen, anlegen, verschieben. Änderungen landen auch auf dem iPhone.",
+    words: "kalender termine icloud apple caldav nextcloud abgleich synchronisieren verbinden passwort" },
   { tab: "app", label: "App", icon: "settings", color: "#ff375f", group: 2,
     desc: "Version, Tastenkürzel, Controller, Sprachassistent und verbundene Dienste.",
     words: "version update tastenkürzel tastatur controller sprachassistent jarvis openai claude schlüssel spotify mikrofon" },
@@ -584,7 +589,7 @@ function buildSide() {
     b.type = "button";
     b.setAttribute("role", "tab");
     b.dataset.tab = sec.tab;
-    b.append(tile(sec.color, icon(sec.icon)), el("span", "", sec.label));
+    b.append(tile(sec.color, sec.svg ?? icon(sec.icon)), el("span", "", sec.label));
     box!.append(b);
   }
   q(".side-search-ico").innerHTML = icon("search");
@@ -614,7 +619,7 @@ function setTab(t: string) {
   document.querySelectorAll<HTMLElement>("[data-pane]").forEach((p) => { p.hidden = p.dataset.pane !== t; });
   const sec = SECTIONS.find((x) => x.tab === t);
   if (sec) {
-    q(".hero-ico").replaceChildren(tile(sec.color, icon(sec.icon), "tile big"));
+    q(".hero-ico").replaceChildren(tile(sec.color, sec.svg ?? icon(sec.icon), "tile big"));
     q(".hero-title").textContent = sec.label;
     q(".hero-desc").textContent = sec.desc;
   }
@@ -1718,6 +1723,38 @@ async function main() {
       announce(`${who}-Schlüssel entfernt`);
     });
   };
+  // Kalender: Zugang geht nur an Rust (kalender.rs prueft ihn beim Server und verschluesselt ihn), nie zurueck
+  const calUser = q<HTMLInputElement>(".cal-user"), calPass = q<HTMLInputElement>(".cal-pass"), calServer = q<HTMLInputElement>(".cal-server");
+  const calSave = q<HTMLButtonElement>(".cal-save"), calRemove = q<HTMLButtonElement>(".cal-remove"), calStatus = q(".cal-status");
+  const calShow = async (msg?: string, error = false) => {
+    const user = await invoke<string | null>("cal_status").catch(() => null);
+    q(".cal-form").hidden = !!user;
+    calRemove.hidden = !user;
+    calSave.hidden = !!user;
+    calStatus.textContent = msg ?? (user ? `Verbunden als ${user}. Die Termine stehen in der Notch unter dem Kalender-Symbol.` : "Noch nicht verbunden.");
+    calStatus.classList.toggle("error", error);
+  };
+  void calShow();
+  const calGo = async () => {
+    const miss = !calUser.value.trim() ? calUser : !calPass.value.trim() ? calPass : null;
+    if (miss) { miss.focus(); return; }
+    calSave.disabled = true;
+    calStatus.textContent = "Wird geprüft …";
+    try {
+      await invoke("cal_connect", { server: calServer.value, user: calUser.value, password: calPass.value });
+      calPass.value = "";
+      await calShow();
+      announce("Kalender verbunden");
+    } catch (e) {
+      await calShow(String(e), true);
+    } finally {
+      calSave.disabled = false;
+    }
+  };
+  calSave.addEventListener("click", () => void calGo());
+  for (const i of [calUser, calPass, calServer]) i.addEventListener("keydown", (e) => { if (e.key === "Enter") void calGo(); });
+  calRemove.addEventListener("click", async () => { await invoke("cal_disconnect"); await calShow("Getrennt. Die Termine selbst bleiben, wo sie sind."); });
+  q(".cal-apple").addEventListener("click", () => invoke("open", { target: "https://account.apple.com/account/manage" }).catch(() => {}));
   keyBox("key", "voice_key", "OpenAI", "OPENAI_API_KEY");
   keyBox("ckey", "claude_key", "Anthropic", "ANTHROPIC_API_KEY");
 
