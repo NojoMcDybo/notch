@@ -6,7 +6,7 @@
 .ap-goo.hidden, .ap-card.hidden { visibility: hidden; }
 .ap-goo i { position: absolute; background: #000; }
 .ap-drop {
-  left: calc(var(--hx) - var(--hw) / 2); top: calc(var(--hy) - var(--hh) / 2); width: var(--hw); height: var(--hh); border-radius: 11px;
+  left: calc(var(--hx) - var(--hw) / 2); top: calc(var(--hy) - var(--hh) / 2); width: var(--hw); height: var(--hh); border-radius: var(--hr);
   /* ueberall dasselbe Tempo, sonst kommt sie schief heraus */
   transition: left 0.5s var(--settle), top 0.5s var(--settle), width 0.5s var(--settle), height 0.5s var(--settle), border-radius 0.5s var(--settle);
 }
@@ -32,6 +32,9 @@
   /* erst wenn der Tropfen angekommen ist */
   transition: opacity 0.22s 0.42s, transform 0.6s 0.36s var(--spring), left var(--tw), top var(--th);
 }
+/* aus dem Kreis (devices.ts): der Koerper waechst schon am Platz, der Inhalt blendet nur ein */
+.ap-card.from { transform: none; transition: opacity 0.06s; }
+.ap-card.from.out { transition: opacity 0.2s 0.34s, left var(--tw), top var(--th); }
 .ap-card > * { position: absolute; }
 
 .ap-tile { left: 16px; top: 16px; width: 112px; height: 112px; border-radius: 20px; background: #161618; }

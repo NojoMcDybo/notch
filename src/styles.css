@@ -42,6 +42,8 @@ button {
 svg { display: block; }
 
 body[data-state="expanded"] { --tw: 0.7s var(--spring); --th: 0.55s var(--spring); }
+/* Bereich wechseln: die Hoehe zieht zuegiger nach als beim Aufklappen */
+#notch.hop { --th: 0.38s var(--spring); }
 body[data-state="clip"] { --tw: 0.6s var(--spring); --th: 0.5s var(--spring); }
 
 /* ---------- Form ---------- */
@@ -732,7 +734,25 @@ canvas.react { position: fixed; inset: 0; width: 100%; height: 100%; pointer-eve
 .share-qr { display: grid; grid-template-columns: 128px 1fr auto; align-items: center; gap: 14px; padding: 10px; border-radius: 18px; background: rgba(100, 210, 255, 0.08); box-shadow: inset 0 0 0 1px rgba(100, 210, 255, 0.25); animation: spn-in 0.5s var(--spring) both; }
 .share-qr.n-liquid { --n-lq-tint: rgba(100, 210, 255, 0.07); }
 .share-qr[hidden] { display: none; }
-.sq-img { width: 128px; height: 128px; border-radius: 10px; background: #fff; padding: 4px; image-rendering: pixelated; }
+.sq-code { position: relative; display: block; }
+.sq-ico { position: absolute; inset: 0; margin: auto; width: 22px; height: 22px; border-radius: 7px; display: grid; place-items: center; color: #fff; background: #30a14e; box-shadow: 0 0 0 3px #fff; }
+.sq-ico svg { width: 14px; height: 14px; }
+.share-qr.pair { grid-template-columns: 148px 1fr auto; gap: 16px; background: none; box-shadow: none; padding: 6px 0; }
+.share-qr.pair .sq-img { width: 148px; height: 148px; }
+.share-qr.pair .sq-ico { background: #0a84ff; width: 26px; height: 26px; }
+.share-qr.pair .sq-t { font-size: 15px; }
+.share-qr.pair .sq-x { align-self: start; }
+.share-qr.err .sq-code { display: none; }
+#notch[data-dock="top"] .v-tray.pairing > :not(.share-qr) { display: none; }
+.guest-row { display: grid; grid-template-columns: 30px 1fr auto; gap: 10px; align-items: center; }
+.guest-row[hidden] { display: none; }
+.guest-row .icon { --accent: #30d158; width: 30px; height: 30px; color: var(--accent); }
+.guest-row .icon svg { width: 17px; height: 17px; }
+.guest-row b, .guest-row small { display: block; }
+.guest-row b { font-weight: 600; }
+.guest-row small { color: var(--fg2); }
+.share-btn.on { background: rgba(255, 255, 255, 0.12); color: var(--fg); }
+.sq-img { display: block; width: 128px; height: 128px; border-radius: 10px; background: #fff; padding: 4px; image-rendering: pixelated; }
 .share-qr.err { grid-template-columns: 1fr auto; }
 .share-qr.err .sq-img { display: none; }
 .sq-body { display: flex; flex-direction: column; gap: 3px; min-width: 0; }

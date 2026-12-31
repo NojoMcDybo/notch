@@ -4,192 +4,25 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Notch – Einstellungen</title>
-    <link rel="stylesheet" href="/src/nojo/nojo-ui.css" />
     <link rel="stylesheet" href="/src/compact.css" />
     <link rel="stylesheet" href="/src/settings.css" />
     <script type="module" src="/src/settings.ts" defer></script>
   </head>
-  <body class="n-window">
-    <!-- Gemeinsame Designsprache (src/nojo). Keine Windows-Titelleiste: der Kopf ist die Zieh-Fläche,
-         Fensterknöpfe als Glaspille oben rechts (settings.ts). -->
-    <!-- Aufbau wie die iPad-Einstellungen: links Seitenleiste (Suche, Notch, Bereiche), rechts der Bereich
-         mit grosser Kopfkarte. Die Bereiche baut settings.ts (SECTIONS) in .side-nav. -->
-    <section class="settings-panel" aria-label="Einstellungen">
-      <aside class="side" data-tauri-drag-region>
-        <label class="side-search">
-          <span class="side-search-ico" aria-hidden="true"></span>
-          <input class="side-q" type="text" placeholder="Suchen" aria-label="Einstellungen durchsuchen" spellcheck="false" autocomplete="off" />
-        </label>
-        <button class="side-me" data-tab="app" type="button">
-          <span class="side-me-pic" aria-hidden="true"><i></i></span>
-          <span><b>Notch</b><small class="side-version">Version, Updates und mehr</small></span>
-        </button>
-        <nav class="side-nav" role="tablist" aria-orientation="vertical" aria-label="Bereiche"></nav>
-        <p class="side-none" hidden>Keine Treffer</p>
-      </aside>
-
-      <div class="panel-body">
-        <header class="pane-hero" data-tauri-drag-region>
-          <span class="hero-ico" aria-hidden="true"></span>
-          <h2 class="hero-title" data-tauri-drag-region></h2>
-          <p class="hero-desc" data-tauri-drag-region></p>
+  <body>
+    <!-- Schwarzes Fenster ohne Titelleiste: haengt unter der Notch und loest sich aus ihr (src/detach.ts).
+         Raster: Kacheln 44 px, Abstand 8 px. Inhalt baut settings.ts. -->
+    <main id="win" aria-label="Einstellungen">
+      <div id="in">
+        <header class="head" data-tauri-drag-region>
+          <i class="ind" aria-hidden="true"></i>
+          <div class="tabs" role="tablist" aria-label="Bereiche"></div>
+          <h1 data-tauri-drag-region></h1>
+          <span class="hint" data-tauri-drag-region></span>
+          <button class="tab close" type="button" aria-label="Schließen"></button>
         </header>
-        <!-- Anzeige: kleine Notch + Rangliste -->
-        <div class="pane" data-pane="display">
-          <div class="notch-preview stage" data-dock="top">
-            <div class="pv-notch"><div class="compact"><div class="c-lead"></div><div class="c-trail"></div></div></div>
-            <div class="pv-empty">Gerade nichts zu zeigen</div>
-          </div>
-          <div class="pv-bar">
-            <div class="segmented compact pv-mode" role="group" aria-label="Vorschau">
-              <button data-mode="live">Live</button>
-              <button data-mode="demo">Ausprobieren</button>
-            </div>
-          </div>
-
-          <details class="settings-group demo" open>
-            <summary><span>Ausprobieren</span></summary>
-            <div class="group-body">
-              <div class="field">Was gerade läuft<div class="chips demo-chips"></div></div>
-              <label class="field"><span class="d-bpm-label"></span><input type="range" class="d-bpm" min="60" max="200" step="1" value="96" aria-label="Puls" /></label>
-              <label class="field"><span class="d-bg-label"></span><input type="range" class="d-bg" min="40" max="300" step="1" value="112" aria-label="Blutzucker" /></label>
-              <button class="button secondary full d-flip">Folio: umblättern</button>
-            </div>
-          </details>
-
-          <div class="field" role="group" aria-label="Gleichzeitig zeigen">Gleichzeitig zeigen
-            <div class="segmented compact">
-              <button data-slots="1">Eins</button>
-              <button data-slots="2">Zwei</button>
-            </div>
-          </div>
-
-          <div class="field rank-field">Rangliste
-            <ol class="rank" aria-label="Rangliste"></ol>
-          </div>
-          <p class="fine"><button class="link-button reset">Auf Standard zurücksetzen</button></p>
-        </div>
-
-        <!-- Andocken -->
-        <div class="pane" data-pane="dock" hidden>
-          <div class="field" role="group" aria-label="Kante">Kante
-            <div class="segmented compact">
-              <button data-dock="top">Oben</button>
-              <button data-dock="left">Links</button>
-              <button data-dock="right">Rechts</button>
-            </div>
-          </div>
-          <div class="dock-options"></div>
-        </div>
-
-        <!-- Live-Sport: Wettbewerbe, Lieblingsteams, Aufklappen (settings.ts -> renderSport) -->
-        <div class="pane" data-pane="sport" hidden>
-          <div class="sport-options"></div>
-        </div>
-
-        <!-- iPhone: Dateien senden und empfangen (LocalSend, Browser) -->
-        <div class="pane" data-pane="share" hidden>
-          <div class="share-options"></div>
-        </div>
-
-        <!-- Kalender: Konto verbinden (kalender.rs) -->
-        <div class="pane" data-pane="cal" hidden>
-          <div class="cal-form">
-            <label class="field">Apple-ID (E-Mail)
-              <input class="text-input cal-user" type="email" autocomplete="off" spellcheck="false" placeholder="name@icloud.com">
-            </label>
-            <label class="field">App-spezifisches Passwort
-              <input class="text-input cal-pass" type="password" autocomplete="off" spellcheck="false" placeholder="xxxx-xxxx-xxxx-xxxx">
-              <small>Nicht dein normales Apple-Passwort. Auf der Apple-Seite unter „Anmeldung und Sicherheit“ › „App-spezifische Passwörter“ eins für die Notch anlegen und hier einfügen. Du kannst es dort jederzeit widerrufen.</small>
-            </label>
-            <div class="button-row"><button class="button secondary cal-apple">Apple-Seite öffnen</button></div>
-            <details class="field">
-              <summary>Anderer Kalender-Server</summary>
-              <input class="text-input cal-server" type="text" autocomplete="off" spellcheck="false" aria-label="Server-Adresse" placeholder="leer lassen für iCloud">
-              <small>Für Nextcloud und andere Dienste mit CalDAV: deren Adresse eintragen, dazu oben Benutzername und Passwort. Google geht auf diesem Weg nicht.</small>
-            </details>
-          </div>
-          <div class="field"><small class="key-status cal-status" role="status">–</small></div>
-          <div class="button-row">
-            <button class="button primary cal-save">Verbinden</button>
-            <button class="button secondary cal-remove" hidden>Trennen</button>
-          </div>
-          <p class="fine">Das Passwort liegt verschlüsselt auf diesem Computer und geht nur an deinen Kalender-Server.</p>
-        </div>
-
-        <!-- App -->
-        <div class="pane" data-pane="app" hidden>
-          <div class="profile-card">
-            <div>
-              <div class="eyebrow">NOTCH</div>
-              <h3 class="app-version">Version</h3>
-            </div>
-            <button class="button secondary check-updates" type="button">Nach Updates suchen</button>
-          </div>
-          <label class="toggle-row">
-            <span>Beim Anmelden starten<small>Notch startet nach dem Anmelden von selbst</small></span>
-            <input type="checkbox" class="autostart" role="switch" />
-            <span class="toggle"></span>
-          </label>
-          <!-- AirPods-Karte (airpods.rs, nur Windows) -->
-          <div class="airpods-option"></div>
-          <!-- Audio-Zeile: welche Aus- und Eingaenge die Notch zeigt (sonar.rs, settings.ts -> renderAudio) -->
-          <div class="audio-options"></div>
-          <!-- Tastenkuerzel: Tastatur und Controller selbst belegen (settings.ts -> renderShortcuts) -->
-          <div class="shortcut-options"></div>
-          <!-- Sprachassistent: OpenAI Realtime (mini Standard) oder Claude (settings.ts -> voice) -->
-          <div class="field" role="group" aria-label="Sprachassistent">Sprachassistent
-            <div class="segmented compact"><button data-engine="openai">OpenAI Realtime</button><button data-engine="claude">Claude</button></div>
-          </div>
-          <div class="field openai-model" role="group" aria-label="OpenAI-Modell">Modell
-            <div class="segmented compact"><button data-omodel="mini">mini · günstig</button><button data-omodel="full">2.1 · genauer</button></div>
-          </div>
-          <!-- „Hey Jarvis“: lokale Spracherkennung des Worts (src/wake/), startet den Assistenten -->
-          <div class="field" role="group" aria-label="Hey Jarvis">„Hey Jarvis“
-            <div class="segmented compact"><button data-wake="off">Aus</button><button data-wake="on">An</button></div>
-            <small>Das Mikrofon hört dann ständig mit, aber nur hier auf dem PC auf dieses eine Wort; erst danach geht etwas an OpenAI. Windows zeigt dabei das Mikrofon-Symbol.</small>
-          </div>
-          <!-- Jarvis M2c: Programme schon beim Sprechen starten (Laya-Modell, laya.rs / jarvis-live.ts) -->
-          <div class="field" role="group" aria-label="Schon beim Sprechen handeln">Schon beim Sprechen handeln
-            <div class="segmented compact"><button data-early="off">Aus</button><button data-early="on">An</button></div>
-            <small class="early-status" role="status">–</small>
-          </div>
-          <!-- Spotify: Playlists und Lieblingssongs direkt abspielen (spotify.rs, OAuth mit PKCE) -->
-          <label class="field">Spotify-Client-ID
-            <input class="text-input sp-client" autocomplete="off" spellcheck="false" placeholder="32 Zeichen aus deiner Spotify-App">
-            <small class="sp-status" role="status">–</small>
-          </label>
-          <div class="button-row">
-            <button class="button secondary sp-connect">Mit Spotify verbinden</button>
-            <button class="button secondary sp-disconnect" hidden>Trennen</button>
-          </div>
-          <p class="fine">Optional: Ohne Verbindung bedient Jarvis die Spotify-App selbst (Playlists, Lieblingssongs, Songs) – das geht für alle. Mit Verbindung geht es schneller und auch ohne geöffnete App (Spotify Premium; Spotify erlaubt je Entwickler-App nur 5 Nutzer). Einmalig auf developer.spotify.com › Dashboard › Create app: Redirect URI <code>http://127.0.0.1:8738/callback</code>, „Web API“ ankreuzen, speichern, dann die Client ID hier eintragen. Ein geheimer Schlüssel ist nicht nötig; die Anmeldung läuft im Browser.</p>
-          <div class="claude-only" hidden>
-            <div class="field" role="group" aria-label="Claude-Modell">Claude-Modell
-              <div class="segmented compact"><button data-cmodel="haiku">Haiku · günstig</button><button data-cmodel="sonnet">Sonnet</button><button data-cmodel="opus">Opus</button></div>
-            </div>
-            <label class="field">Claude-API-Schlüssel
-              <input class="text-input ckey-input" type="password" autocomplete="off" spellcheck="false" placeholder="sk-ant-…">
-              <small class="ckey-status" role="status">–</small>
-            </label>
-            <div class="button-row">
-              <button class="button secondary ckey-save">Prüfen &amp; speichern</button>
-              <button class="button secondary ckey-remove" hidden>Entfernen</button>
-            </div>
-            <p class="fine">Claude hat keine eigene Sprachschnittstelle: Die Notch nimmt deinen Satz auf, OpenAI schreibt ihn mit und liest die Antwort vor (dafür bleibt der OpenAI-Schlüssel nötig), Claude entscheidet und bedient die Notch. Antworten kommen dadurch etwa 1–2 s später. Schlüssel anlegen: platform.claude.com › API Keys.</p>
-          </div>
-          <label class="field">OpenAI-API-Schlüssel
-            <input class="text-input key-input" type="password" autocomplete="off" spellcheck="false" placeholder="sk-…">
-            <small class="key-status" role="status">–</small>
-          </label>
-          <div class="button-row">
-            <button class="button secondary key-save">Prüfen &amp; speichern</button>
-            <button class="button secondary key-remove" hidden>Entfernen</button>
-          </div>
-          <p class="fine">Der Schlüssel wird bei OpenAI geprüft und verschlüsselt nur auf diesem Rechner gespeichert. Die Notch zeigt ihn danach nie wieder vollständig an. Schlüssel anlegen: platform.openai.com › API keys.</p>
-        </div>
+        <div class="g page"></div>
       </div>
-    </section>
-    <div class="sr" aria-live="polite"></div>
+      <div class="toast" role="status" hidden></div>
+    </main>
   </body>
 </html>

@@ -38,6 +38,8 @@ export type CompactSettings = {
   fullscreen: { mode: FullscreenMode; /** League: Tab halten holt die Notch am Rand heraus */ tab: boolean };
   /** Windows: Karte beim Oeffnen des AirPods-Case (airpods.rs) */
   airpods: { card: boolean };
+  /** Windows: Doppelklick-Schutz (prellen.rs): ein zweiter Klick zaehlt erst `ms` nach dem Loslassen */
+  mouse: { on: boolean; ms: number };
   /** Audio-Zeile (sonar.rs): Reihenfolge, Beschriftung und Sichtbarkeit der Aus- und Eingaenge; Reihenfolge = Listenreihenfolge */
   audio: { devices: AudioDev[] };
   /** Spiel-Reiter: Programme im Aufraeum-Bereich; auto = beim Start von League aufraeumen, danach Wiederstart anbieten */
@@ -131,6 +133,7 @@ export const DEFAULTS: CompactSettings = {
   folio: { flash: true, flashSec: 2 },
   fullscreen: { mode: "hide", tab: true },
   airpods: { card: true },
+  mouse: { on: false, ms: 40 },
   audio: { devices: [] },
   cleanup: { items: [], auto: false, last: { at: 0, items: [] } },
   sport: { on: true, leagues: ["bl1", "dfbteam"], teams: [], scope: "all", expand: "goals", center: true, pitch: true, fullscreen: true },
@@ -212,6 +215,7 @@ export function normalize(raw: unknown): CompactSettings {
     fullscreen: { mode: FULLSCREEN_MODES.includes(fs.mode as FullscreenMode) ? (fs.mode as FullscreenMode) : DEFAULTS.fullscreen.mode, tab: bool(fs.tab, DEFAULTS.fullscreen.tab) },
     sport: sport(sp),
     airpods: { card: bool(obj(r.airpods).card, true) },
+    mouse: { on: bool(obj(r.mouse).on, false), ms: num(obj(r.mouse).ms, 10, 100, 40) },
     audio: { devices: audioDevs(obj(r.audio).devices) },
     cleanup: { items: cleanItems(obj(r.cleanup).items), auto: bool(obj(r.cleanup).auto, false), last: cleanLast(obj(r.cleanup).last) },
     shortcuts: shortcuts(obj(r.shortcuts)),

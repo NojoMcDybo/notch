@@ -6,11 +6,12 @@
  */
 import { invoke } from "@tauri-apps/api/core";
 import { Card3D } from "./card3d";
+import type { Origin } from "./origin";
 import { kind, type PadKind } from "./pad3d.js";
 import type { PadAction, PadButton } from "./settings-model";
 
 export type PadInfo = {
-  /** zaehlt jedes neue Verbinden: nur dann erscheint die Karte (wieder) */
+  /** zaehlt jedes neue Verbinden: nur dann erscheint die Karte (wieder); 0: war schon da */
   seq: number;
   on: boolean;
   slot: number | null;
@@ -79,11 +80,12 @@ export class PadCard extends Card3D {
   protected watch(on: boolean) { void invoke("pad_watch", { on }); }
 
   update(d: PadInfo) {
+    const was = this.info?.on;
     this.info = d;
-    if (d.on && d.seq !== this.seen) {
+    if (d.on && d.seq > 0 && d.seq !== this.seen) {
       this.seen = d.seq;
       if (this.io.allowed()) this.show();
-    } else if (!d.on) this.hide();
+    } else if (!d.on && was) this.hide();
     this.paint();
     this.io.changed();
   }
@@ -93,14 +95,22 @@ export class PadCard extends Card3D {
     if (this.touched && this.visible) this.arm();
   }
 
-  private show() {
+  /** aus dem Kreis geoeffnet, auch ausgeschaltet (dann mit dem letzten Stand) */
+  openFrom(origin: Origin, d: PadInfo) {
+    this.info = d;
+    this.show(origin);
+    this.paint();
+    this.io.changed();
+  }
+
+  private show(origin?: Origin) {
     clearTimeout(this.offTimer);
     this.touched = false;
     this.live = IDLE;
     this.combo = -1;
     this.drift = "";
     this.still = [];
-    this.open();
+    this.open(origin);
   }
 
   protected hide() {
@@ -167,7 +177,7 @@ export class PadCard extends Card3D {
     const d = this.info;
     if (!d) return;
     this.q(".pc-title").textContent = d.name;
-    this.q(".pc-status").textContent = this.msg || this.drift || "Drück etwas zum Testen";
+    this.q(".pc-status").textContent = this.msg || (d.on ? this.drift || "Drück etwas zum Testen" : "Nicht verbunden");
     const bat = this.q(".pc-bat"), low = d.battery != null && d.battery <= 1;
     bat.hidden = d.battery == null;
     bat.setAttribute("aria-label", low ? "Akku niedrig" : d.battery === 2 ? "Akku mittel" : "Akku voll");
@@ -177,7 +187,11 @@ export class PadCard extends Card3D {
     this.view?.low(low);
     // die Kuerzel gehen nur mit Controllern, die Notch selbst ausliest
     const can: Record<Act, boolean> = { buzz: d.can_buzz, combo: d.slot != null, nexus: d.nexus, off: d.can_off };
-    for (const a of Object.keys(can) as Act[]) this.q(`[data-a="${a}"]`).hidden = !can[a];
+    for (const a of Object.keys(can) as Act[]) {
+      const b = this.q<HTMLButtonElement>(`[data-a="${a}"]`);
+      b.hidden = !can[a];
+      b.disabled = !d.on && a !== "nexus";
+    }
     this.q('[data-a="combo"]').classList.toggle("on", this.combo >= 0);
   }
 }

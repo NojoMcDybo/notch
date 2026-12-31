@@ -836,7 +836,7 @@ fn not_for(q: &str) -> bool {
 pub fn offer(app: &AppHandle, paths: Vec<String>) -> Result<(), String> {
     load_phone(app);
     if LIVE.lock().unwrap().phones.is_empty() {
-        return Err("Kein iPhone gekoppelt (Einstellungen › iPhone › Kurzbefehl).".into());
+        return Err("Kein iPhone gekoppelt (Einstellungen › iPhone).".into());
     }
     let files: Vec<Out> = paths
         .iter()

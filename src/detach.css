@@ -1,0 +1,15 @@
+/* Einstellungen loesen sich aus der Notch (detach.ts) */
+.dt { position: fixed; top: 0; left: 50%; width: 640px; height: 100%; margin-left: -320px; pointer-events: none; display: none; }
+.dt.live { display: block; }
+.dt i { position: absolute; background: #000; }
+.dt svg { position: absolute; }
+.dt-goo { position: absolute; top: 0; left: 0; width: 640px; height: 150px; overflow: hidden; filter: url(#dt-goo); }
+
+/* solange sie offen sind, zeigt die Notch nur ihre Leiste */
+.expanded > :not(.nav) { transition: opacity 0.2s; }
+#notch.bar .expanded > :not(.nav) { opacity: 0; pointer-events: none; transition-duration: 0.1s; }
+#notch.bar .tab-mark { opacity: 0; }
+#notch.bar .nav .tab { color: var(--fg2); }
+#notch.set .settings-btn { background: rgba(255, 255, 255, 0.16); color: #fff; }
+/* aufgeklappt vor dem schwarzen Fenster: Kante sichtbar machen */
+#notch.over .shape { box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.14), 0 18px 40px rgba(0, 0, 0, 0.6); }

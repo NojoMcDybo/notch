@@ -13,7 +13,7 @@
  * Nur ein Vorab-Schritt je Satz (Stufe 1: starten oder nach vorn holen). Der Assistent bekommt danach den ganzen
  * Satz wie bisher; startet er dasselbe Programm, merkt jarvis.rs, dass es frisch gestartet ist (kein Doppelstart).
  *
- * An nur, wenn das Modell geladen ist (Einstellungen › App › „Schon beim Sprechen handeln“, laya.rs).
+ * An nur, wenn das Modell geladen ist (Einstellungen › Assistent › „Sofort handeln“, laya.rs).
  */
 import { convertFileSrc, invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";

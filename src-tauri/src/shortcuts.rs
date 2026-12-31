@@ -1,4 +1,4 @@
-//! Tastenkuerzel des Sprachassistenten (Tastatur). Einstellungen › App: eigenes Kuerzel aufnehmen; leer =
+//! Tastenkuerzel des Sprachassistenten (Tastatur). Einstellungen › Assistent: eigenes Kuerzel aufnehmen; leer =
 //! automatisch das erste freie aus AUTO (Strg+Alt+Leertaste belegt z. B. die Claude-App).
 //! Die Controller-Kombinationen stehen in gamepad.rs (PadCfg).
 //!

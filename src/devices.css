@@ -1,0 +1,48 @@
+/* Geraete-Kreise unter der Notch (devices.ts) */
+.icon-btn svg.dev-ico { fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; }
+.icon-btn.dev-btn.on { background: rgba(255, 255, 255, 0.16); color: #fff; }
+.gr { position: fixed; width: 0; height: 0; display: none; transition: left var(--tw), top var(--th); }
+.gr.live { display: block; }
+.gr.hidden { visibility: hidden; }
+.gr > svg { position: absolute; }
+
+/* Tropfen und Faeden, nur solange sich etwas bewegt. Das Feld verschiebt den Nullpunkt an die Kante der Notch */
+.gr-goo { position: absolute; left: -320px; top: -40px; width: 640px; height: 180px; overflow: hidden; filter: url(#gr-goo); visibility: hidden; pointer-events: none; }
+.gr-goo.live { visibility: inherit; }
+.gr-goo i { position: absolute; background: #000; translate: 320px 40px; }
+.gr.side .gr-goo { left: -140px; top: -240px; width: 280px; height: 480px; }
+.gr.side .gr-goo i { translate: 140px 240px; }
+
+.gr-i { position: absolute; left: 0; top: 0; width: 72px; height: 72px; padding: 0; border-radius: 50%; background: #000; color: var(--fg); cursor: pointer; visibility: hidden; }
+.gr-i.here { visibility: inherit; }
+.gr-i.away { visibility: hidden; }
+.gr-i > * { opacity: 0; transition: opacity 0.1s; }
+.gr-i.in > * { opacity: 1; transition: opacity 0.2s, transform 0.5s var(--spring); }
+
+.gr-ring { position: absolute; inset: 0; width: 72px; height: 72px; transform: rotate(-90deg); fill: none; stroke: rgba(255, 255, 255, 0.12); stroke-width: 3; }
+.gr-i.in:hover .gr-ring { stroke: rgba(255, 255, 255, 0.26); }
+.gr-ring .v { stroke: #30d158; stroke-linecap: round; stroke-dasharray: 0 100; opacity: 0; }
+/* der Akku laeuft erst ein, wenn der Kreis haengt */
+.gr-i.in .gr-ring .v { stroke-dasharray: var(--v) 100; opacity: 1; transition: stroke-dasharray 0.8s 0.08s var(--settle), stroke 0.3s; }
+.gr-i[style*="--v: 0"] .gr-ring .v { visibility: hidden; }
+.gr-i.low .gr-ring .v { stroke: #ff453a; }
+.gr-i.off .gr-ring .v { stroke: #7c7c82; }
+
+.gr-pic { position: absolute; display: block; pointer-events: none; transform-origin: 50% 50%; }
+.gr-pic img, .gr-pic svg { display: block; width: 100%; height: 100%; }
+.gr-i .gr-pic { left: 36px; top: 36px; transform: var(--t) scale(calc(var(--f) * var(--z, 1))); }
+.gr-i:not(.in) .gr-pic { --z: 0.6; }
+.gr-i.in:hover .gr-pic { --z: 1.08; }
+.gr-i.off .gr-pic, .gr-fly.off { filter: grayscale(1) brightness(0.75); }
+.gr-i.in.off .gr-pic { opacity: 0.55; }
+
+.gr-t { position: absolute; left: 0; right: 0; bottom: 11px; text-align: center; font-size: 10.5px; line-height: 12px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.gr-i.low .gr-t { color: #ff6961; }
+.gr-i.off .gr-t { color: var(--fg2); }
+
+/* Bild des Geraets auf dem Weg zwischen Kreis und Karte: gleiches Tempo wie .ap-drop */
+.gr-fly { position: fixed; transform: var(--small); transition: transform 0.5s var(--settle), filter 0.3s; }
+.gr-fly.big { transform: none; transition: transform 0.7s var(--spring), filter 0.4s; }
+.gr-fly.big.off { filter: none; }
+
+@media (prefers-reduced-motion: reduce) { .gr-i > *, .gr-ring .v { transition-duration: 0.01s !important; transition-delay: 0s !important; } }

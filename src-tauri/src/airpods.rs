@@ -9,7 +9,7 @@ use std::sync::mpsc;
 use std::time::{Duration, Instant};
 
 use serde::Serialize;
-use tauri::{AppHandle, Emitter};
+use tauri::AppHandle;
 use windows::core::{Interface, Ref};
 use windows::Devices::Bluetooth::Advertisement::*;
 use windows::Foundation::TypedEventHandler;
@@ -286,9 +286,9 @@ pub fn spawn(app: AppHandle) {
                 }
             }
 
-            if lid.state != last && lid.state.seq > 0 {
+            if lid.state != last {
                 last = lid.state.clone();
-                let _ = app.emit("airpods", &last);
+                crate::emit_card(&app, "airpods", "airpods", &last);
             }
         }
     });

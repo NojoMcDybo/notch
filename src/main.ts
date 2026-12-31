@@ -21,7 +21,9 @@ import { camWhen, fillCam } from "./camcard";
 import { AirPodsCard, punch, type AirPods } from "./airpods";
 import { Capsule, type Note } from "./capsule";
 import { CalendarView } from "./kalender";
+import { BAR, Detach } from "./detach";
 import { DeviceCard, type DeviceInfo } from "./devicecard";
+import { Devices } from "./devices";
 import { PadCard, type PadInfo, type PadLive } from "./padcard";
 
 /** Zeile der iPhone-Kamera (cam.rs): eigene Karte mit Vorschau und Einstellungen (camcard.ts) */
@@ -158,6 +160,8 @@ let hover = false;
 let hoverRaw = false;
 /** Einstellungen gerade geoeffnet: die Notch bleibt zu, bis die Maus einmal weg war oder man in sie klickt */
 let foldLock = false;
+/** Einstellungsfenster offen: die Notch zeigt solange nur ihre obere Leiste (detach.ts) */
+let settingsOpen = false;
 let fullscreen = false;
 /** League: Tab wird gehalten (tab-held aus lib.rs): die Notch verhaelt sich wie im Modus „Am Rand“ */
 let tabHeld = false;
@@ -222,7 +226,21 @@ const airpods = new AirPodsCard(q("#notch"), {
 
 const padCard = new PadCard(q("#notch"), { changed: () => render(false), allowed: () => !fullscreen, combos: () => settings.shortcuts.pad });
 const calendar = new CalendarView(q(".v-cal"), q(".cal-ico"), { changed: () => render(false), typing: setTyping });
-const devCard = new DeviceCard(q("#notch"), { changed: () => render(false), allowed: () => !quiet() });
+const devCard = new DeviceCard(q("#notch"), {
+  changed: () => render(false), allowed: () => !quiet(),
+  debounce: () => settings.mouse,
+  setDebounce: (d) => { settings = { ...settings, mouse: d }; invoke("settings_set", { settings }).catch(() => {}); },
+});
+/** Geraete-Knopf: Kreise unter der Notch, aus denen die Karten entstehen */
+const devices = new Devices(q("#notch"), {
+  changed: () => render(false),
+  watch: (on) => { invoke("device_watch", { on }).catch(() => {}); },
+  show: (id, from, k) => {
+    // seitlich ist neben der aufgeklappten Notch kein Platz fuer die Karte
+    if (dock !== "top") { foldLock = hoverRaw; setHover(false); }
+    if (id === "pods") airpods.openFrom(from, k.pods!); else if (id === "pad") padCard.openFrom(from, k.pad!); else devCard.openFrom(from, k[id]!);
+  },
+});
 
 // Jeder Knopf der Notch antwortet auf den Druck (die Karte hat ihr eigenes); breite federn weniger
 document.addEventListener("pointerdown", (e) => {
@@ -473,7 +491,7 @@ voiceHooks.tools = Object.fromEntries(
   }]),
 );
 
-// Zwei Wege mit derselben Schnittstelle: OpenAI Realtime (Standard) oder Claude (Einstellungen › App).
+// Zwei Wege mit derselben Schnittstelle: OpenAI Realtime (Standard) oder Claude (Einstellungen › Assistent).
 // Gewaehlt wird beim Start einer Sitzung; eine laufende Sitzung bleibt bei ihrem Weg.
 const engines = { openai: new Voice(voiceHooks), claude: new ClaudeVoice(voiceHooks, () => settings.voice.claudeModel) };
 let engine: Voice | ClaudeVoice = engines.openai;
@@ -776,10 +794,13 @@ function currentPlan(): Plan {
 /** Timer abgelaufen und noch nicht bestaetigt? Dann bleibt die Notch offen und pulsiert. */
 const timerAlarm = () => acts.some((a) => a.id === "notch:timer" && a.title.includes("abgelaufen"));
 
+/** etwas haelt die Notch ganz aufgeklappt; `!fullscreen`: iPhone, QR-Code sichtbar (nicht im Vollbild) */
+const wide = () => hover || dragOver || holding > 0 || typing || voiceMode() === "panel" || timerAlarm() || padMode === "expanded" || (!fullscreen && Date.now() < qrUntil);
+/** nur die Leiste: Einstellungen offen und sonst nichts zu zeigen */
+const barOnly = () => settingsOpen && dock === "top" && !fullscreen && !wide();
+
 function wanted(): State {
-  if (hover || dragOver || holding > 0 || typing || voiceMode() === "panel" || timerAlarm() || padMode === "expanded") return "expanded";
-  // iPhone: QR-Code sichtbar (nicht im Vollbild)
-  if (!fullscreen && Date.now() < qrUntil) return "expanded";
+  if (wide() || barOnly()) return "expanded";
   if (Date.now() < clipPeekUntil) return "clip";
   if (midKind()) return "compact";
   const p = currentPlan();
@@ -869,20 +890,26 @@ function fillMid(clockAtEdge = false, free = false) {
 
 type ShareDev = { fp: string; alias: string; model: string; recent: boolean };
 type ShareState = { on: boolean; running: boolean; error: string; ip: string; port: number; alias: string; devices: ShareDev[]; phone?: { name: string } | null };
-type ShareQr = { url: string; svg: string; minutes: number };
+type ShareQr = { url: string; svg: string; minutes?: number };
 let shareState: ShareState | null = null;
 /** QR-Code in der Ablage: Notch bleibt so lange offen (man greift ja zum iPhone) */
 let qrUntil = 0;
 const QR_MS = 120_000;
 const qrPanel = q(".share-qr");
 
-function showQr(r: ShareQr, offered = 0) {
+/** Zwei Codes, klar getrennt: `pair` koppelt das eigene iPhone dauerhaft (blau), sonst Gaeste und Dateien (gruen, laeuft ab) */
+function showQr(r: ShareQr, offered = 0, pair = false) {
   q<HTMLImageElement>(".sq-img", qrPanel).src = `data:image/svg+xml;utf8,${encodeURIComponent(r.svg)}`;
-  q(".sq-what", qrPanel).textContent = offered
+  qrPanel.classList.toggle("pair", pair);
+  qrPanel.classList.toggle("n-liquid", !pair);
+  trayView.classList.toggle("pairing", pair);
+  q(".sq-t", qrPanel).textContent = pair ? "iPhone koppeln" : offered ? "Fürs iPhone" : "Für Gäste";
+  q(".sq-ico", qrPanel).replaceChildren(iconNode(pair ? "phone" : "folder"));
+  q(".sq-what", qrPanel).textContent = pair ? "Mit der Kamera scannen, bleibt danach verbunden" : offered
     ? `${offered === 1 ? "1 Datei" : `${offered} Dateien`} zum Laden – oder Fotos hochladen`
-    : "Öffnet eine Seite zum Hochladen auf diesen PC";
-  q(".sq-alt", qrPanel).textContent = shareState?.alias ? `Mit LocalSend: „${shareState.alias}“ wählen` : "";
-  q(".sq-url", qrPanel).textContent = `${r.url} · ${r.minutes} Min gültig`;
+    : "Dateien senden und laden, sonst nichts";
+  q(".sq-alt", qrPanel).textContent = !pair && shareState?.alias ? `Mit LocalSend: „${shareState.alias}“ wählen` : "";
+  q(".sq-url", qrPanel).textContent = pair ? "" : `${r.url} · ${r.minutes} Min gültig`;
   qrPanel.classList.remove("err");
   qrPanel.hidden = false;
   qrUntil = Date.now() + QR_MS;
@@ -893,6 +920,7 @@ function showQr(r: ShareQr, offered = 0) {
 function closeQr() {
   qrUntil = 0;
   qrPanel.hidden = true;
+  trayView.classList.remove("pairing");
   if (!hoverRaw) setHover(false); else render();
 }
 
@@ -900,6 +928,7 @@ function closeQr() {
 function shareError(msg: string) {
   q<HTMLImageElement>(".sq-img", qrPanel).removeAttribute("src");
   qrPanel.classList.add("err");
+  trayView.classList.remove("pairing");
   q(".sq-what", qrPanel).textContent = msg;
   q(".sq-alt", qrPanel).textContent = "";
   q(".sq-url", qrPanel).textContent = "";
@@ -1903,7 +1932,7 @@ async function openMenu(x: number, y: number) {
   menu.append(el("div", "ctx-sep"));
   menu.append(el("div", "ctx-label", "An iPhone senden"));
   if (!shareState?.on) {
-    add("iPhone-Austausch einschalten …", () => { invoke("open_settings", { tab: "share" }).catch(() => {}); });
+    add("iPhone-Austausch einschalten …", () => openSettings("share"));
   } else {
     const files = items.filter((i) => i.kind !== "folder").map((i) => i.path);
     // gekoppeltes iPhone (Kurzbefehl, iphone.rs): bereitlegen, das iPhone holt es ab
@@ -2031,13 +2060,16 @@ const VIEWS: View[] = ["home", "cal", "tray", "game", "timer"];
 
 function setView(v: View) {
   const d = gliding() ? Math.sign(VIEWS.indexOf(v) - VIEWS.indexOf(view)) : 0;
-  if (d) leave(q(`.v-${view}`), q(".shape"), -d * 48, 0);
+  if (d) leave(q(`.v-${view}`), q(".shape"), -d * 40, 0, 90);
   view = v;
   notch.dataset.view = v;
   if (v === "timer") renderPresets();
+  notch.classList.add("hop");
   render();
+  // laeuft der Uebergang einmal, behaelt er seine Dauer
+  requestAnimationFrame(() => requestAnimationFrame(() => notch.classList.remove("hop")));
   if (v === "cal") calendar.shown();
-  if (d) slideIn(q(`.v-${v}`), d * 64, 0);
+  if (d) slideIn(q(`.v-${v}`), d * 48, 0, 30, 280);
 }
 
 /** kleine und grosse Fassung derselben Sache: sie wandern beim Auf- und Zuklappen ineinander */
@@ -2083,7 +2115,13 @@ function render(full = true) {
     glideFold({ compact: q(".compact"), expanded, pairs: small ? pairs() : [], smallW: compactW(), open: state === "expanded" });
   }
   notch.dataset.state = document.body.dataset.state = state;
+  const bar = barOnly();
+  // vor dem Messen der Hoehe
+  q(".guest-row").hidden = !shareState?.on || !qrPanel.hidden;
   notch.classList.toggle("gone", hiddenByFullscreen());
+  notch.classList.toggle("bar", bar);
+  notch.classList.toggle("set", settingsOpen);
+  notch.classList.toggle("over", settingsOpen && !bar && state === "expanded");
   notch.classList.toggle("dragging", dragOver);
   notch.classList.toggle("alarm", timerAlarm());
   if (timerAlarm() && view !== "home") { view = "home"; notch.dataset.view = "home"; }
@@ -2106,6 +2144,7 @@ function render(full = true) {
     s.h = Math.min(max, expanded.offsetHeight);
     // offenes Rechtsklick-Menue: Notch waechst mit, statt es abzuschneiden
     if (menuOpen) s.h = Math.min(max, Math.max(s.h, menu.offsetTop + menu.offsetHeight + 12));
+    if (bar) { s.h = BAR; s.r = 22; }
   }
   const e = state === "expanded" ? EAR_X : EAR;
   notch.style.setProperty("--w", `${s.w}px`);
@@ -2113,8 +2152,9 @@ function render(full = true) {
   notch.style.setProperty("--r", `${s.r}px`);
   notch.style.setProperty("--e", `${e}px`);
   clearTray.hidden = !((side || view === "tray") && shelf.length > 0);
-  shareBtn.hidden = !(side || view === "tray");
-  marker(q(".tab-mark"), side ? null : q(`.tab[data-view="${view}"]`), was === "expanded" && state === "expanded");
+  const pairing = trayView.classList.contains("pairing");
+  shareBtn.classList.toggle("on", pairing);
+  marker(q(".tab-mark"), side || pairing ? null : q(`.tab[data-view="${view}"]`), was === "expanded" && state === "expanded");
 
   // Wo die Form im Fenster liegt -> nur dort faengt das Fenster die Maus
   let rect: Rect =
@@ -2124,8 +2164,10 @@ function render(full = true) {
   // Schrumpft der Inhalt unter der Maus (z. B. Leiste verschwindet nach einem Klick), bleibt der
   // Fangbereich so gross wie vorher, bis die Maus wirklich weg ist — sonst klappt die Notch einem
   // unter dem Zeiger weg.
-  if (state === "expanded" && hoverRaw && lastRect) rect = union(rect, lastRect);
-  lastRect = state === "expanded" && hoverRaw ? rect : null;
+  // (nicht bei „nur Leiste“: darunter liegt das Einstellungsfenster)
+  const grow = state === "expanded" && hoverRaw && !bar;
+  if (grow && lastRect) rect = union(rect, lastRect);
+  lastRect = grow ? rect : null;
   // Sprachassistent: Kreis neben der Notch, so hoch (seitlich: so breit) wie die eingeklappte Notch
   const box = dock === "top"
     ? { x: (innerWidth - s.w) / 2, y: 0, w: s.w, h: s.h, r: s.r }
@@ -2137,14 +2179,21 @@ function render(full = true) {
   // gleicher Platz: der Controller wartet, solange eine der anderen Karten draussen ist
   const pcCard = padCard.place(box, dock, !fullscreen && !apCard && !snCard && !(side && state === "expanded"));
   const dvCard = devCard.place(box, dock, !fullscreen && !apCard && !snCard && !pcCard && !(side && state === "expanded"));
-  const shown = apCard && snCard ? union(apCard, snCard) : apCard ?? snCard ?? pcCard ?? dvCard;
+  // eine Karte kam von selbst heraus: die Kreise machen Platz
+  if (devices.open && !devices.card && [airpods, sonosCard, padCard, devCard].some((c) => c.out)) devices.close();
+  const dots = devices.place(box, dock, !fullscreen);
+  q(".dev-btn").classList.toggle("on", devices.open);
+  q(".dev-btn").hidden = !devices.any;
+  const shown = apCard && snCard ? union(apCard, snCard) : apCard ?? snCard ?? pcCard ?? dvCard ?? dots;
   syncSticky();
   const note = capsule.place(box, dock, !quiet() && !(side && state === "expanded"), shown);
   const card = shown && note ? union(shown, note) : shown ?? note;
   // Kreis: klickbar, aber kein Hover-Bereich (sonst klappt die Notch auf, wenn man ueber den Kreis faehrt)
   // Weg von der Notch zur Sonos-Karte zaehlt als Notch: wer zuegig hinuebergeht, behaelt sie aufgeklappt
-  const keep = snCard && dock === "top" && state === "expanded"
-    ? { x: snCard.x, y: rect.y + rect.h, w: snCard.w, h: Math.max(0, snCard.y + snCard.h - (rect.y + rect.h)) } : null;
+  // (ebenso zu den Geraete-Kreisen und den Karten daraus)
+  const hold = snCard ?? (devices.open ? shown : null);
+  const keep = hold && dock === "top" && state === "expanded"
+    ? { x: hold.x, y: rect.y + rect.h, w: hold.w, h: Math.max(0, hold.y + hold.h - (rect.y + rect.h)) } : null;
   invoke("set_hit_rect", { rect: passiveInFullscreen() ? { x: 0, y: 0, w: 0, h: 0 } : rect, bubble: bub, card, keep });
   if (state === "expanded" && countdowns.size) tickCountdowns();
 }
@@ -2173,6 +2222,36 @@ function setHover(v: boolean) {
     if (ae?.tagName === "INPUT" && !ae.value) ae.blur();
   }
   render();
+}
+
+// ---------- Einstellungen: loesen sich aus der Notch (detach.ts) ----------
+
+const detach = new Detach(notch, {
+  land: () => invoke("settings_land"),
+  drop: () => { invoke("settings_drop").catch(() => {}); },
+  gone: () => endSettings(),
+});
+
+/** Form loslassen; die Notch faehrt dabei auf ihre Leiste ein */
+function beginSettings() {
+  if (settingsOpen) return;
+  settingsOpen = true;
+  // Maus liegt noch auf der Notch: erst wieder aufklappen, wenn sie einmal weg war
+  foldLock = hoverRaw;
+  clearTimeout(hoverTimer);
+  if (!qrPanel.hidden) closeQr();
+  detach.open(dock === "top" && !fullscreen);
+  setHover(false);
+}
+function endSettings() {
+  settingsOpen = false;
+  detach.clear();
+  render();
+}
+/** Einstellungen oeffnen, `tab`: Bereich, der vorn sein soll */
+function openSettings(tab?: string) {
+  beginSettings();
+  invoke("open_settings", { tab }).catch(() => endSettings());
 }
 
 // ---------- Events ----------
@@ -2296,11 +2375,20 @@ async function main() {
   await listen<Spectrum>("spectrum", (e) => { if (!hiddenByFullscreen()) reactor.feed(e.payload); });
   q(".settings-btn").addEventListener("click", (e) => {
     e.stopPropagation(); // der Klick selbst soll die Sperre nicht gleich wieder loesen
-    invoke("open_settings").catch(() => {});
     foldLock = true;
     clearTimeout(hoverTimer);
-    setHover(false);
+    if (settingsOpen) { invoke("settings_shut").catch(() => {}); setHover(false); return; }
+    openSettings();
   });
+  await listen<boolean>("settings-open", (e) => {
+    if (e.payload) beginSettings();
+    // anders geschlossen als ueber fold(): Form weg, Leiste einfahren
+    else if (settingsOpen && !detach.folding) endSettings();
+  });
+  // Fenster kam ohne Uebergabe (Notnagel in lib.rs): Form nicht darueber stehen lassen
+  await listen("settings-in", () => setTimeout(() => { if (!detach.folding) detach.clear(); }, 140));
+  await listen<number>("settings-ready", (e) => detach.setReady(e.payload));
+  await listen<number>("settings-fold", (e) => detach.fold(e.payload));
   notch.addEventListener("click", () => {
     if (!foldLock) return;
     foldLock = false;
@@ -2311,7 +2399,10 @@ async function main() {
   await listen<ShareState>("share-state", (e) => { shareState = e.payload; render(false); });
   shareBtn.addEventListener("click", () => {
     if (!qrPanel.hidden) { closeQr(); return; }
-    if (!shareState?.on) { invoke("open_settings", { tab: "share" }).catch(() => {}); return; }
+    if (!shareState?.on) { openSettings("share"); return; }
+    invoke<ShareQr>("iphone_setup").then((r) => showQr(r, 0, true)).catch((e) => shareError(String(e)));
+  });
+  q(".guest-btn").addEventListener("click", () => {
     invoke<ShareQr>("share_qr").then((r) => showQr(r)).catch((e) => shareError(String(e)));
   });
   q(".sq-x", qrPanel).addEventListener("click", (e) => { e.stopPropagation(); closeQr(); });
@@ -2392,10 +2483,23 @@ async function main() {
   // Live-Sport: Spielstaende, neue Meldungen, Ballverlauf des angesehenen Spiels
   await listen<SportState>("sport", (e) => { sport = e.payload; render(); });
   await listen<SportNews>("sport-news", (e) => onSportNews(e.payload));
-  await listen<AirPods>("airpods", (e) => airpods.update(e.payload));
-  await listen<PadInfo>("pad-card", (e) => padCard.update(e.payload));
+  const cards: Record<string, (p: never) => void> = {
+    airpods: (p: AirPods) => { airpods.update(p); devices.update("pods", p); },
+    "pad-card": (p: PadInfo) => { padCard.update(p); devices.update("pad", p); },
+    "device-card": (p: DeviceInfo) => { devCard.update(p); devices.update(p.kind, p); },
+  };
+  for (const [name, fn] of Object.entries(cards)) await listen<never>(name, (e) => fn(e.payload));
+  // was beim Start schon gemeldet wurde, bevor hier jemand zuhoerte
+  for (const [name, p] of (await invoke<[string, never][]>("cards_now").catch(() => null)) ?? []) cards[name]?.(p);
+  await listen<number>("mouse-bounce", (e) => devCard.bounced(e.payload));
+  q(".dev-btn").addEventListener("click", () => {
+    if (settingsOpen) invoke("settings_shut").catch(() => {});
+    // offene Karten gehen in jedem Fall zu: in die Notch oder in ihren Kreis
+    [airpods, padCard, devCard].forEach((c) => c.close());
+    if (!devices.open && sonosCard.out) sonosCard.toggle();
+    devices.toggle();
+  });
   await listen("calendar", () => void calendar.start());
-  await listen<DeviceInfo>("device-card", (e) => devCard.update(e.payload));
   await listen<PadLive>("pad-live", (e) => padCard.input(e.payload));
   await listen<{ key: string; reset: boolean; plays: SportPlay[] }>("sport-plays", (e) => {
     const p = e.payload;

@@ -83,6 +83,8 @@ export class SonosCard {
   }
 
   get open() { return this.on; }
+  /** offen (nicht mehr, sobald sie zurueckfliesst) */
+  get out() { return this.on && this.card.classList.contains("out"); }
 
   toggle() { this.on ? this.close() : void this.show(); }
 

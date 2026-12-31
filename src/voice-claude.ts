@@ -1,5 +1,5 @@
 /**
- * Sprachassistent mit Claude (Einstellungen › App › Sprachassistent: Claude).
+ * Sprachassistent mit Claude (Einstellungen › Assistent).
  *
  * Claude hat keine Echtzeit-Sprachschnittstelle, deshalb eine Kette:
  *   Mikrofon (eigene Aufnahme, Satzende ueber Stille bzw. Loslassen) -> voice_stt (OpenAI gpt-transcribe)

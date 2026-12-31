@@ -1140,7 +1140,8 @@ pub fn share_status(app: AppHandle) -> Value {
 }
 
 pub(crate) fn qr_svg(text: &str) -> Result<String, String> {
-    let code = qrcode::QrCode::with_error_correction_level(text.as_bytes(), qrcode::EcLevel::M).map_err(|e| e.to_string())?;
+    // Q: in der Mitte liegt ein kleines Symbol (Koppeln oder Gast)
+    let code = qrcode::QrCode::with_error_correction_level(text.as_bytes(), qrcode::EcLevel::Q).map_err(|e| e.to_string())?;
     Ok(code
         .render::<qrcode::render::svg::Color>()
         .min_dimensions(180, 180)

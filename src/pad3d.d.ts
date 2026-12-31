@@ -1,8 +1,8 @@
 export type PadKind = "gamesir" | "xbox" | "dualsense" | "switch";
 export type Model = PadKind | "mouse" | "headset";
 export type Pad3D = {
-  /** Modell zeigen (kommt von unten und richtet sich auf) */
-  show(kind: Model): Promise<void>;
+  /** Modell zeigen (kommt von unten und richtet sich auf; `there`: steht gleich in Ruhelage) */
+  show(kind: Model, there?: boolean): Promise<void>;
   hide(): void;
   big(on: boolean): void;
   /** Lage gegen die Ruhelage in Bogenmass: vor/zurueck, drehen, kippen */

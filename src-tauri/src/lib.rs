@@ -1,6 +1,7 @@
 mod activities;
 #[cfg(windows)]
 mod airpods;
+mod apps;
 #[cfg(not(windows))]
 #[path = "airpods_stub.rs"]
 mod airpods;
@@ -16,6 +17,8 @@ mod convert;
 mod gamepad;
 mod padcard;
 mod geraete;
+#[cfg(windows)]
+mod prellen;
 mod kalender;
 mod ancs;
 #[cfg(windows)]
@@ -119,6 +122,23 @@ static TAB_HELD: AtomicBool = AtomicBool::new(false);
 /// Einstellung "Bei Tab in League am Rand erreichbar" (standardmaessig an)
 fn tab_enabled() -> bool {
     settings_value("/fullscreen/tab").and_then(|v| v.as_bool()).unwrap_or(true)
+}
+
+/// Letzter Stand der Geraete fuer die Kreise und Karten (src/devices.ts), je Schluessel Ereignis und Inhalt
+static DEVICES: Mutex<Vec<(&'static str, &'static str, serde_json::Value)>> = Mutex::new(Vec::new());
+
+/// Stand melden und merken: beim Start hoert die Oberflaeche noch nicht zu und holt ihn sich mit `cards_now`
+pub(crate) fn emit_card(app: &AppHandle, key: &'static str, event: &'static str, state: &impl serde::Serialize) {
+    let Ok(v) = serde_json::to_value(state) else { return };
+    let _ = app.emit(event, &v);
+    let mut all = DEVICES.lock().unwrap();
+    all.retain(|c| c.0 != key);
+    all.push((key, event, v));
+}
+
+#[tauri::command]
+fn cards_now() -> Vec<(&'static str, serde_json::Value)> {
+    DEVICES.lock().unwrap().iter().map(|(_, e, v)| (*e, v.clone())).collect()
 }
 
 /// Ein Wert aus den Einstellungen (Schema im Frontend), z. B. "/music/react"
@@ -314,6 +334,8 @@ fn settings_set(app: AppHandle, settings: serde_json::Value) {
     }
     *SETTINGS.lock().unwrap() = settings.clone();
     save_config(&app);
+    #[cfg(windows)]
+    prellen::apply(&app);
     let _ = app.emit("settings", settings);
 }
 
@@ -327,22 +349,44 @@ async fn open_settings(app: AppHandle, tab: Option<String>) -> Result<(), String
     show_settings(&app, tab.as_deref()).map_err(|e| e.to_string())
 }
 
-/// Einstellungen › App › „Nach Updates suchen“ (wie im Tray: Ergebnis erscheint in der Notch)
+/// Einstellungen › System › „Suchen“ (wie im Tray: Ergebnis erscheint in der Notch und in den Einstellungen)
 #[tauri::command]
 async fn check_updates(app: AppHandle) {
     update::check(&app, true).await;
 }
 
-/// `tab`: Reiter, der vorn sein soll (z. B. "app" fuer den OpenAI-Schluessel)
+/// Einstellungsfenster: so breit wie das Notch-Fenster und mittig unter der Leiste, damit die Form, die sich aus der
+/// Notch loest (detach.ts), genau darauf landet. Masse wie in settings.css.
+const SET_W: f64 = 640.0;
+const SET_TOP: f64 = 66.0;
+/// zuletzt gemeldete Hoehe (CSS-Pixel)
+static SET_H: Mutex<f64> = Mutex::new(484.0);
+
+/// Platz unter der Notch: Lage und Groesse in physischen Pixeln
+fn settings_home(app: &AppHandle) -> Option<(PhysicalPosition<i32>, PhysicalSize<u32>)> {
+    let m = app.primary_monitor().ok()??;
+    let (s, h) = (m.scale_factor(), *SET_H.lock().unwrap());
+    let w = (SET_W * s).round() as i32;
+    let top = if dock() == "top" { SET_TOP * s } else { ((m.size().height as f64 - h * s) / 2.0).max(0.0) };
+    let pos = PhysicalPosition::new(m.position().x + (m.size().width as i32 - w) / 2, m.position().y + top.round() as i32);
+    Some((pos, PhysicalSize::new(w as u32, (h * s).round() as u32)))
+}
+
+/// `tab`: Bereich oder Stelle, die vorn sein soll (z. B. "key" fuer den fehlenden Schluessel)
+///
+/// Ablauf: Fenster unsichtbar bauen und "settings-open" an die Notch. Die loest die Form aus sich heraus, und sobald
+/// auch die Seite steht (`settings_ready`), holt sie das Fenster an deren Stelle (`settings_land`).
 pub(crate) fn show_settings(app: &AppHandle, tab: Option<&str>) -> tauri::Result<()> {
     let tab = tab.filter(|t| t.chars().all(|c| c.is_ascii_alphanumeric()));
     if let Some(w) = app.get_webview_window("settings") {
         if let Some(t) = tab {
             let _ = w.eval(format!("window.notchTab && window.notchTab('{t}')"));
         }
-        let _ = w.unminimize();
-        let _ = w.show();
-        let _ = w.set_focus();
+        // noch unsichtbar: es loest sich gerade erst aus der Notch und kommt gleich von selbst
+        if w.is_visible().unwrap_or(false) {
+            let _ = w.unminimize();
+            let _ = w.set_focus();
+        }
         return Ok(());
     }
     let url = match tab {
@@ -353,23 +397,99 @@ pub(crate) fn show_settings(app: &AppHandle, tab: Option<&str>) -> tauri::Result
     // Umgebung ab (alle Fenster teilen sich einen Datenordner)
     let w = tauri::WebviewWindowBuilder::new(app, "settings", tauri::WebviewUrl::App(url.into()))
         .title("Notch – Einstellungen")
-        // Querformat wie die iPad-Einstellungen: Seitenleiste links, Bereich rechts
-        .inner_size(1060.0, 720.0)
-        .min_inner_size(760.0, 520.0)
-        .center()
-        .resizable(true)
+        .inner_size(SET_W, *SET_H.lock().unwrap())
+        .resizable(false)
         .maximizable(false)
-        // keine Windows-Titelleiste: Schließen-Knopf und Ziehen übernimmt der Kopf der Seite
-        // (data-tauri-drag-region); shadow gibt unter Windows 11 Schatten + runde Ecken zurück
+        // die Seite zeichnet die runde schwarze Form selbst; Ziehen übernimmt der Kopf (data-tauri-drag-region)
         .decorations(false)
-        .shadow(true)
-        .background_color(tauri::window::Color(28, 28, 30, 255))
+        .transparent(true)
+        .shadow(false)
+        .visible(false)
         .additional_browser_args(
             "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection --autoplay-policy=no-user-gesture-required",
         )
         .build()?;
-    let _ = w.set_focus();
+    if let Some((pos, size)) = settings_home(app) {
+        let _ = w.set_position(pos);
+        let _ = w.set_size(size);
+    }
+    let a = app.clone();
+    w.on_window_event(move |e| {
+        if matches!(e, tauri::WindowEvent::Destroyed) {
+            let _ = a.emit("settings-open", false);
+        }
+    });
+    let _ = app.emit("settings-open", true);
+    // Meldet sich die Notch nicht, kommt das Fenster trotzdem
+    let a = app.clone();
+    std::thread::spawn(move || {
+        std::thread::sleep(Duration::from_secs(5));
+        if a.get_webview_window("settings").is_some_and(|w| !w.is_visible().unwrap_or(true)) {
+            settings_land(a);
+        }
+    });
     Ok(())
+}
+
+/// Seite steht: Hoehe merken, Notch darf uebergeben
+#[tauri::command]
+fn settings_ready(app: AppHandle, h: f64) {
+    settings_size(app.clone(), h);
+    let _ = app.emit("settings-ready", h);
+}
+
+/// Fenster so hoch wie sein Inhalt
+#[tauri::command]
+fn settings_size(app: AppHandle, h: f64) {
+    let h = h.clamp(120.0, 2000.0);
+    *SET_H.lock().unwrap() = h;
+    if let Some(w) = app.get_webview_window("settings") {
+        let s = w.scale_factor().unwrap_or(1.0);
+        let _ = w.set_size(PhysicalSize::new((SET_W * s).round() as u32, (h * s).round() as u32));
+    }
+}
+
+/// Die Form ist angekommen: das Fenster uebernimmt
+#[tauri::command]
+fn settings_land(app: AppHandle) {
+    if let Some(w) = app.get_webview_window("settings") {
+        FOCUS_HOLD.store(activities::now_ms() + 1500, Ordering::Relaxed);
+        let _ = w.show();
+        let _ = w.set_focus();
+        let _ = app.emit("settings-in", ());
+    }
+}
+
+/// Zahnrad bei offenem Fenster: die Seite schliesst sich selbst (Aufnahme beenden, dann `settings_close`)
+#[tauri::command]
+fn settings_shut(app: AppHandle) {
+    let _ = app.emit("settings-close", ());
+}
+
+/// Schliessen. true: Fenster steht an seinem Platz, die Notch zieht es zurueck und ruft dann `settings_drop`
+#[tauri::command]
+fn settings_close(app: AppHandle) -> bool {
+    let Some(w) = app.get_webview_window("settings") else { return true };
+    let near = |a: i32, b: i32| (a - b).abs() <= 2;
+    let home = dock() == "top"
+        && !FULLSCREEN.load(Ordering::Relaxed)
+        && w.outer_position().ok().zip(settings_home(&app)).is_some_and(|(p, (q, _))| near(p.x, q.x) && near(p.y, q.y));
+    if home {
+        let _ = app.emit("settings-fold", *SET_H.lock().unwrap());
+        // zur Sicherheit, falls die Notch nicht antwortet
+        std::thread::spawn(move || {
+            std::thread::sleep(Duration::from_millis(1200));
+            let _ = w.destroy();
+        });
+    }
+    home
+}
+
+#[tauri::command]
+fn settings_drop(app: AppHandle) {
+    if let Some(w) = app.get_webview_window("settings") {
+        let _ = w.destroy();
+    }
 }
 
 fn set_dock(app: &AppHandle, d: &str) {
@@ -650,6 +770,13 @@ pub fn run() {
             cards_get,
             cards_set,
             open_settings,
+            settings_ready,
+            settings_size,
+            settings_land,
+            settings_close,
+            settings_shut,
+            settings_drop,
+            apps::apps_installed,
             check_updates,
             autostart::autostart_get,
             autostart::autostart_set,
@@ -734,6 +861,7 @@ pub fn run() {
             padcard::pad_buzz,
             padcard::pad_off,
             padcard::pad_nexus,
+            cards_now,
             geraete::device_watch,
             geraete::device_set,
             kalender::cal_status,
@@ -837,6 +965,8 @@ pub fn run() {
             spectrum::spawn(app.handle().clone());
             gamepad::spawn(app.handle().clone());
             geraete::spawn(app.handle().clone());
+            #[cfg(windows)]
+            prellen::apply(app.handle());
             sport::spawn(app.handle().clone());
             thumb::spawn();
             share::spawn(app.handle().clone());

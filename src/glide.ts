@@ -113,8 +113,8 @@ export function marker(i: HTMLElement, to: HTMLElement | null, glide: boolean) {
   const l = Math.min(a.l, b.l), r = Math.max(a.l + a.w, b.l + b.w);
   const from = { left: `${a.l}px`, width: `${a.w}px` }, to2 = { left: `${b.l}px`, width: `${b.w}px` };
   // zum Nachbarn streckt sie sich, ueber die ganze Leiste (Uhrzeit) faehrt sie nur hin
-  if (r - l > 110) move(i, [from, to2], { duration: 420 });
-  else move(i, [{ ...from, easing: "ease-in-out" }, { left: `${l}px`, width: `${r - l}px`, offset: 0.35 }, to2], { duration: 420, easing: "linear" });
+  if (r - l > 110) move(i, [from, to2], { duration: 280 });
+  else move(i, [{ ...from, easing: "ease-in-out" }, { left: `${l}px`, width: `${r - l}px`, offset: 0.35 }, to2], { duration: 280, easing: "linear" });
 }
 
 // ---------- kleine Leiste ----------

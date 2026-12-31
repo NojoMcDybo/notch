@@ -139,12 +139,12 @@ fn claude_engine() -> bool {
     crate::settings_value("/voice/engine").is_some_and(|v| v == "claude")
 }
 
-/// "Schluessel eintragen" in der Notch: Einstellungen auf dem Reiter App oeffnen.
+/// "Schluessel eintragen" in der Notch: Einstellungen › Assistent mit offenem Schluesselfeld.
 #[tauri::command]
 pub async fn voice_setup(app: AppHandle) -> Result<(), String> {
     // wie open_settings: Klick kam aus der Notch, Fokus nicht ans vorige Programm zurueckgeben
     crate::FOCUS_HOLD.store(crate::activities::now_ms() + 1500, std::sync::atomic::Ordering::Relaxed);
-    crate::show_settings(&app, Some("app")).map_err(|e| e.to_string())
+    crate::show_settings(&app, Some("key")).map_err(|e| e.to_string())
 }
 
 #[derive(Serialize)]

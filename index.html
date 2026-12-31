@@ -54,7 +54,10 @@
               <b class="badge" hidden></b>
             </button>
             <span class="spacer"></span>
-            <button class="icon-btn share-btn" title="iPhone: QR-Code zum Senden und Empfangen" hidden>
+            <button class="icon-btn dev-btn" title="Geräte">
+              <svg viewBox="0 0 24 24" class="dev-ico" aria-hidden="true"><rect x="3" y="4" width="10" height="16" rx="5"/><path d="M8 7.5v3"/><path d="M16.5 8.5a5 5 0 0 1 0 7M19 5.8a9 9 0 0 1 0 12.4"/></svg>
+            </button>
+            <button class="icon-btn share-btn" title="iPhone koppeln">
               <svg data-icon="phone"></svg>
             </button>
             <button class="icon-btn clear-tray" title="Ablage leeren (Dateien bleiben erhalten)" hidden>
@@ -181,9 +184,9 @@
           <div class="view v-tray">
             <!-- iPhone: QR-Code fuer die Browser-Seite (share.rs) -->
             <div class="share-qr n-liquid panel" hidden>
-              <img class="sq-img" alt="QR-Code" />
+              <span class="sq-code"><img class="sq-img" alt="QR-Code" /><em class="sq-ico"></em></span>
               <div class="sq-body">
-                <b>Mit der iPhone-Kamera scannen</b>
+                <b class="sq-t"></b>
                 <span class="sq-what"></span>
                 <span class="sq-alt"></span>
                 <small class="sq-url"></small>
@@ -197,6 +200,12 @@
               <span>Dateien hierher ziehen</span>
             </div>
             <div class="files"></div>
+            <!-- fremde Handys: eigener Code, laeuft ab (das Koppeln haengt am iPhone-Knopf oben) -->
+            <div class="guest-row" hidden>
+              <span class="icon"><svg data-icon="folder"></svg></span>
+              <span><b>Für Gäste</b><small>Nur Dateien, 30 Min</small></span>
+              <button class="pill guest-btn">Code zeigen</button>
+            </div>
             <div class="clips-wrap" hidden>
               <div class="clips-head"><span>Zwischenablage</span><button class="clips-clear" title="Verlauf leeren">Leeren</button></div>
               <div class="clips"></div>

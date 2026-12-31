@@ -26,7 +26,7 @@ pub fn pad_watch(on: bool) {
 
 #[derive(Clone, Debug, PartialEq, Serialize)]
 pub struct Info {
-    /// zaehlt jedes neue Verbinden: nur dann erscheint die Karte (wieder)
+    /// zaehlt jedes neue Verbinden: nur dann erscheint die Karte (wieder); 0: war beim Start schon da
     pub seq: u32,
     pub on: bool,
     /// None: nur erkannt, Eingaben liest die Karte selbst
@@ -121,32 +121,40 @@ impl Cards {
         if let Some(slot) = self.seen.update(&slots, Instant::now()) {
             let seq = self.shown.as_ref().map_or(0, |(_, i)| i.seq) + 1;
             if let Some(info) = self.info(slot, seq) {
-                let _ = app.emit("pad-card", &info);
+                crate::emit_card(app, "pad", "pad-card", &info);
                 self.shown = Some((slot, info));
                 self.sent = None;
                 self.checked = Instant::now();
+            }
+        } else if self.shown.is_none() && !slots.is_empty() && self.checked.elapsed() > Duration::from_secs(1) {
+            // war beim Start schon da: keine Karte, aber ein Kreis (devices.ts)
+            self.checked = Instant::now();
+            if let Some(info) = self.info(slots[0], 0) {
+                crate::emit_card(app, "pad", "pad-card", &info);
+                self.shown = Some((slots[0], info));
             }
         }
         let Some((slot, old)) = self.shown.clone() else { return };
         if !slots.contains(&slot) {
             if old.on {
                 let gone = Info { on: false, ..old };
-                let _ = app.emit("pad-card", &gone);
+                crate::emit_card(app, "pad", "pad-card", &gone);
                 self.shown = Some((slot, gone));
             }
             return;
         }
-        if !WATCH.load(Ordering::Relaxed) {
-            self.sent = None;
-            return;
-        }
+        let watch = WATCH.load(Ordering::Relaxed);
         // Akkustand kommt oft erst kurz nach dem Verbinden
-        if self.checked.elapsed() > Duration::from_secs(1) {
+        if self.checked.elapsed() > Duration::from_secs(if watch { 1 } else { 30 }) {
             self.checked = Instant::now();
             if let Some(info) = self.info(slot, old.seq).filter(|i| *i != old) {
-                let _ = app.emit("pad-card", &info);
+                crate::emit_card(app, "pad", "pad-card", &info);
                 self.shown = Some((slot, info));
             }
+        }
+        if !watch {
+            self.sent = None;
+            return;
         }
         if let Some(l) = states.iter().find(|s| s.slot == slot).map(live) {
             if self.sent.as_ref() != Some(&l) {

@@ -6,7 +6,7 @@
 //! - SteelSeries Arctis Nova Pro Wireless: Abfrage 06 B0 an die Basisstation; Mithoeren und Abschaltzeit sind stellbar,
 //!   die Geraeuschunterdrueckung nur ablesbar. Quellen: Sapd/HeadsetControl, elegos/Linux-Arctis-Manager.
 //!
-//! Schickt „device-card“: beim Einschalten, beim Anstecken zum Laden und wenn der Akku zur Neige geht.
+//! Schickt „device-card“: beim Einschalten (Maus: erst nach Stunden Pause, sie schlaeft staendig ein), beim Anstecken zum Laden und wenn der Akku zur Neige geht.
 
 use serde::Serialize;
 
@@ -32,6 +32,15 @@ pub struct Info {
     pub anc: Option<u8>,
     /// Headset: Stufe 0..6 (nie, 1, 5, 10, 15, 30, 60 Minuten)
     pub auto_off: Option<u8>,
+}
+
+/// Zaehlt ein Geraet, das wieder antwortet, als eingeschaltet? `away`: Sekunden seit der letzten Antwort (None: noch nie).
+/// Das Headset schaltet man wirklich aus. Eine Maus schlaeft nach etwa 30 s ein und sieht dabei genauso aus wie
+/// ausgeschaltet: sie meldet sich nur nach einer langen Pause, sonst ginge die Karte dauernd auf.
+#[cfg_attr(not(windows), allow(dead_code))]
+fn came_back(was_on: bool, naps: bool, away: Option<u64>) -> bool {
+    const LONG: u64 = 4 * 3600;
+    if naps { away.is_some_and(|s| s >= LONG) } else { !was_on }
 }
 
 /// Anlass fuer die Karte: war vorher weg, laedt neu oder ist gerade unter die Schwelle gefallen
@@ -194,9 +203,9 @@ mod win {
     use std::sync::Mutex;
     use std::time::{Duration, Instant};
 
-    use tauri::{AppHandle, Emitter};
+    use tauri::AppHandle;
 
-    use super::{hid, headset, rates, reason, stages, Info};
+    use super::{came_back, hid, headset, rates, reason, stages, Info};
 
     const LOGITECH: u16 = 0x046d;
     const STEELSERIES: u16 = 0x1038;
@@ -340,28 +349,28 @@ mod win {
         last: Option<Info>,
         /// beim Start schon Vorhandenes zaehlt nicht als „eingeschaltet“
         started: bool,
-        /// weg, aber nur eingeschlafen
-        asleep: bool,
+        /// letzte Antwort
+        seen: Option<Instant>,
     }
 
     impl Track {
-        fn update(&mut self, app: &AppHandle, now: Option<Info>, asleep: bool) {
+        fn update(&mut self, app: &AppHandle, now: Option<Info>, naps: bool) {
             let was_on = self.last.as_ref().is_some_and(|l| l.on);
             match now {
                 Some(mut i) => {
                     let seq = self.last.as_ref().map_or(0, |l| l.seq);
-                    let back = self.started && !was_on && !self.asleep;
-                    i.seq = seq + reason(self.last.as_ref().filter(|l| l.on), &i, back) as u32;
+                    let back = self.started && came_back(was_on, naps, self.seen.map(|s| s.elapsed().as_secs()));
+                    self.seen = Some(Instant::now());
+                    i.seq = seq + reason(self.last.as_ref(), &i, back) as u32;
                     if self.last.as_ref() != Some(&i) {
-                        let _ = app.emit("device-card", &i);
+                        crate::emit_card(app, i.kind, "device-card", &i);
                     }
                     self.last = Some(i);
                 }
                 None if was_on => {
-                    self.asleep = asleep;
                     let mut l = self.last.clone().unwrap_or_default();
                     l.on = false;
-                    let _ = app.emit("device-card", &l);
+                    crate::emit_card(app, l.kind, "device-card", &l);
                     self.last = Some(l);
                 }
                 None => {}
@@ -394,7 +403,7 @@ mod win {
                 let still = moved.elapsed() > Duration::from_secs(45);
                 // eine ruhende Maus nicht anfunken: sie schlaeft, und dabei soll sie bleiben
                 if !still || watch {
-                    mouse.update(&app, mouse_now(&devs), still);
+                    mouse.update(&app, mouse_now(&devs), true);
                 }
                 head.update(&app, base_now(&devs), false);
                 if list.get().is_some() && fresh {
@@ -472,6 +481,16 @@ mod tests {
         assert_eq!(rates(0x8b), [125, 250, 500, 1000]);
         assert_eq!(stages(&[1, 2, 0, 0x20, 3, 0x60, 9, 0xff, 0xff, 0, 0, 0, 0]), [800, 2400]);
         assert!(stages(&[1, 2]).is_empty());
+    }
+
+    #[test]
+    fn schlafende_maus_ist_kein_einschalten() {
+        assert!(!came_back(false, true, Some(40)), "eingeschlafen");
+        assert!(!came_back(false, true, Some(3600)), "Pause");
+        assert!(came_back(false, true, Some(5 * 3600)), "naechster Morgen");
+        assert!(!came_back(false, true, None), "schlief schon, als die Notch startete");
+        assert!(came_back(false, false, Some(40)), "Headset aus und wieder an");
+        assert!(!came_back(true, false, Some(10)), "Headset war nie weg");
     }
 
     #[test]

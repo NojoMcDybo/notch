@@ -84,7 +84,7 @@ fn token(app: &AppHandle) -> Result<String, String> {
             return Ok(t);
         }
     }
-    let (id, refresh) = client_id(app).zip(refresh_token(app)).ok_or("Spotify ist nicht verbunden (Einstellungen › App).")?;
+    let (id, refresh) = client_id(app).zip(refresh_token(app)).ok_or("Spotify ist nicht verbunden (Einstellungen › Apps).")?;
     let mut r = agent()
         .post(TOKEN_URL)
         .send_form([("grant_type", "refresh_token"), ("refresh_token", refresh.as_str()), ("client_id", id.as_str())])

@@ -1,7 +1,7 @@
 //! Laya-Modell fuer Jarvis (docs/jarvis.md, M2c): erkennt beim Sprechen, ob ein genanntes Programm jetzt
 //! gestartet werden soll. Die Erkennung selbst laeuft im WebView (src/laya/, onnxruntime-web mit WebGPU); hier nur:
 //!
-//! - Wunsch merken (`laya.json`: an/aus, Einstellungen › App › „Schon beim Sprechen handeln“).
+//! - Wunsch merken (`laya.json`: an/aus, Einstellungen › Assistent › „Sofort handeln“).
 //! - Paket laden: sechs Dateien vom GitHub-Release `laya-jarvis-1`, jede mit fester Groesse und SHA-256 (unten
 //!   festgeschrieben, sonst wird nichts benutzt). Abgebrochene Downloads setzen fort (Range).
 //! - Abschalten: Ordner loeschen.

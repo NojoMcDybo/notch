@@ -37,16 +37,20 @@ Was die zugeklappte Notch zeigt, entscheidet eine Rangliste (`src/compact.ts`, S
 - Folio blättert, liegt aber nicht in der Notch: Seitenzahl übernimmt kurz (Standard 2 s) den letzten Platz.
 - Pro Quelle ausblendbar (nur kompakt; aufgeklappt bleibt alles da).
 
-Bei Vollbild-Programmen auf dem Hauptmonitor verhält sich die Notch nach **Einstellungen › Andocken › Im Vollbild**:
-- **Ausblenden** (Standard): Sie fährt weg.
+Bei Vollbild-Programmen auf dem Hauptmonitor verhält sich die Notch nach **Einstellungen › Verhalten**:
+- **Weg** (Standard): Sie fährt weg.
 - **Am Rand**: Sie fährt weg; Maus an die Bildschirmkante, wo sie sonst sitzt, holt sie heraus, 0,4 s nach dem Wegfahren der Maus verschwindet sie wieder.
-- **Nur anzeigen**: Sie bleibt klein sichtbar, ist aber durchklickbar (Klicks gehen ans Vollbild-Programm) und klappt nicht auf.
+- **Immer**: Sie bleibt klein sichtbar, ist aber durchklickbar (Klicks gehen ans Vollbild-Programm) und klappt nicht auf.
 
 Exklusives Vollbild (manche Spiele) lässt kein Fenster darüber zu; dort bleibt die Notch in jedem Fall unsichtbar.
 
-## Aussehen der Einstellungen
+## Einstellungen
 
-Das Einstellungsfenster ist aufgebaut wie die iPad-Einstellungen (Querformat, 1060 × 720): schwarzer Grund, links eine Seitenleiste mit **Suche** (findet Bereiche auch über Stichwörter, Enter öffnet), einer „Notch“-Zeile mit Version und den Bereichen als farbige Quadrate; rechts eine große Kopfkarte je Bereich, darunter die Einstellungen (`SECTIONS` in `src/settings.ts`). Der Inhalt ist auf 90 % verkleinert (CSS `zoom` nur auf dem Inhalt, die Fensterknöpfe bleiben 1:1), Schalter grün wie bei Apple, Quellen der Rangliste in ihrer Farbe. Bausteine aus der gemeinsamen Designsprache (Quelle `D:\Dev\nojo-design`, Kopie unter `src/nojo/`): Fensterknöpfe als Glaspille, Segmente als Glasrinne mit gleitender Perle. Statt einer Bildlaufleiste zeigt eine dünne **Lichtleiste** am rechten Rand, wo man ist (leuchtet beim Scrollen kurz auf, lässt sich ziehen). Die Notch selbst bleibt schwarz. Alle Symbole (Notch und Einstellungen) kommen aus der gemeinsamen Bibliothek (`src/nojo/nojo-icons.ts`, Quelle `nojo-design/assets/icons.mjs`); `index.html` enthält nur Platzhalter `<svg data-icon="…">`.
+Zahnrad in der Notch: Sie fährt bis auf ihre obere Leiste ein, der untere Teil hängt kurz am Faden, reißt ab und wird zum Einstellungsfenster (`src/detach.ts`). Schließen (✕, Esc oder noch einmal das Zahnrad) zieht das Fenster zurück in die Notch. Hat man es verschoben, sitzt die Notch seitlich oder ist „Bewegung reduzieren“ an, blendet es nur ein und aus.
+
+Schwarz, 640 px breit, alles auf einem Raster aus 44-px-Feldern mit 8 px Abstand (`src/settings.ts`, `src/settings.css`); die Höhe folgt dem Inhalt. Sechs Bereiche in der Leiste oben: **Anzeige** (Rangliste, Musik), **Verhalten** (Kante, Vollbild, Tasten), **iPhone**, **Apps**, **Assistent**, **System** (Update, Autostart, Tonzeile). Erklärungen stehen nicht in den Kacheln, sondern beim Zeigen oben neben dem Titel. Gleiche Kacheln bleiben beim Neuzeichnen stehen (`src/morph.ts`), geordnet wird durch Ziehen oder mit den Pfeiltasten.
+
+**Apps** zeigt, was sich an die Notch hängt (Haze, Helio, Folio, Kursbuch, Arena, Vantage, Kalender, Spotify), ob es installiert ist (`src-tauri/src/apps.rs`) und öffnet es oder den Download auf GitHub.
 
 ## Andocken: oben, links, rechts
 
@@ -56,12 +60,12 @@ Seitlich ist die Notch eine senkrechte Pille; aufgeklappt zeigt sie **alles auf 
 
 ## Sprachassistent (OpenAI Realtime)
 
-Mikrofon-Knopf oben rechts in der aufgeklappten Notch oder Tastenkürzel (Standard: erstes freies aus Strg+Alt+Leertaste → Strg+Umschalt+Alt+Leertaste → Strg+Alt+N; eigenes unter Einstellungen › App › Tastatur › **Ändern**; das aktive steht im Tooltip des Knopfs). Nochmal drücken = auflegen.
+Mikrofon-Knopf oben rechts in der aufgeklappten Notch oder Tastenkürzel (Standard: erstes freies aus Strg+Alt+Leertaste → Strg+Umschalt+Alt+Leertaste → Strg+Alt+N; eigenes unter Einstellungen › Assistent › **Taste**; das aktive steht im Tooltip des Knopfs). Nochmal drücken = auflegen.
 
 - **Sofort losreden:** Das Mikrofon läuft ab dem Drücken mit, auch während die Verbindung noch aufgebaut wird („Hört zu · verbindet …“). Steht sie, geht das schon Gesagte als Audio hinterher (`conversation.item.create` mit `input_audio`, PCM16 24 kHz, in Stücken von höchstens 2,5 s), danach läuft das Mikro live weiter. War man beim Verbinden schon fertig, antwortet er direkt darauf.
 - **Schließt von selbst:** Ist die Antwort zu Ende gesprochen, hört er noch 8 s auf eine Rückfrage, dann legt er auf und die Notch klappt zu. Per Controller verschwindet die Notch sofort nach der Antwort; die Verbindung wartet unsichtbar 20 s auf den nächsten Druck. Ohne Gespräch legt er spätestens nach 40 s auf.
 
-- **Modell wählbar** (Einstellungen › App › Sprachassistent): `gpt-realtime-2.1-mini` (Standard, etwa ein Drittel der
+- **Modell wählbar** (Einstellungen › Assistent): `gpt-realtime-2.1-mini` (Standard, etwa ein Drittel der
   Kosten) oder `gpt-realtime-2.1` (genauer bei mehrstufigen Befehlen). Stimme `marin`, Sprache rein/raus über WebRTC direkt zu OpenAI
 - **Claude als Alternative** (gleiche Einstellung, Modell Haiku 5.5 / Sonnet 5.5 / Opus 5.5): Claude hat keine
   Echtzeit-Sprachschnittstelle, deshalb eine Kette (`src/voice-claude.ts`): die Notch nimmt den Satz selbst auf (Ende nach
@@ -70,7 +74,7 @@ Mikrofon-Knopf oben rechts in der aufgeklappten Notch oder Tastenkürzel (Standa
   der OpenAI-Schlüssel in `claude-key.bin`, `ANTHROPIC_API_KEY` hat Vorrang); Antworten kommen etwa 1–2 s später als mit
   Realtime. Anfragen laufen über Rust (`voice.rs`: `claude_messages`, `voice_stt`, `voice_tts`), nur freigegebene Modelle.
 - Der API-Schlüssel bleibt in Rust (`src-tauri/src/voice.rs`); das Frontend bekommt nur einen kurzlebigen Sitzungsschlüssel
-- Schlüssel: in **Einstellungen › App** eintragen. Die Notch prüft ihn bei OpenAI und speichert ihn mit Windows (DPAPI, nur dieses Benutzerkonto) verschlüsselt in `%APPDATA%\de.nojo.notch\openai-key.bin`; angezeigt wird danach nur `sk-…` plus die letzten vier Zeichen. Ohne Schlüssel zeigt die Notch „Schlüssel eintragen“ und öffnet genau diese Einstellung. Die Umgebungsvariable `OPENAI_API_KEY` hat Vorrang; eine alte Klartextdatei `openai-key.txt` wird beim ersten Start übernommen und gelöscht.
+- Schlüssel: in **Einstellungen › Assistent** eintragen. Die Notch prüft ihn bei OpenAI und speichert ihn mit Windows (DPAPI, nur dieses Benutzerkonto) verschlüsselt in `%APPDATA%\de.nojo.notch\openai-key.bin`; angezeigt wird danach nur `sk-…` plus die letzten vier Zeichen. Ohne Schlüssel zeigt die Notch „Schlüssel eintragen“ und öffnet genau diese Einstellung. Die Umgebungsvariable `OPENAI_API_KEY` hat Vorrang; eine alte Klartextdatei `openai-key.txt` wird beim ersten Start übernommen und gelöscht.
 - Plan für den nächsten Schritt (PC-Steuerung, Handeln schon während man spricht): [`docs/jarvis.md`](docs/jarvis.md)
 - **PC-Zugriff (Jarvis, Schritt 1):** „Öffne Chrome“, „hol Discord nach vorn“, „such nach …“ — Programme aus dem
   Startmenü/`shell:AppsFolder` starten oder nach vorn holen, offene Fenster wechseln, Seiten und Suchen im Browser
@@ -81,11 +85,11 @@ Mikrofon-Knopf oben rechts in der aufgeklappten Notch oder Tastenkürzel (Standa
   Punktmuster: verbinden (Ladekreis), zuhören (Ring weitet sich mit dem Mikrofon), nachdenken (Schweif kreist),
   arbeiten (vier Punkte pumpen), sprechen (Balken). Der Kreis atmet mit der Stimme und staucht sich bei jedem Wechsel. `src/bubble.ts`, `bubble.css`,
   Entwurfsseite `tools/bubble-preview.html`. Das aufgeklappte Panel gibt es nur noch für Fehler und fehlenden Schlüssel.
-- **„Hey Jarvis“ (optional, Einstellungen › App):** Das Mikrofon hört lokal auf das Wort (openWakeWord-Modelle in
+- **„Hey Jarvis“ (optional, Einstellungen › Assistent):** Das Mikrofon hört lokal auf das Wort (openWakeWord-Modelle in
   `public/wakeword/`, Pipeline `src/wake/`, ONNX Runtime auf der CPU) und startet dann den Assistenten; vorher geht nichts
   an OpenAI. Pausiert, solange der Assistent selbst das Mikrofon hat. Modelle nur nicht-kommerziell (CC BY-NC-SA 4.0,
   `public/wakeword/README.md`). Test: `tools/wake-test.mjs` (Node) und `tools/wake-test.html` (Browser).
-- **Schon beim Sprechen handeln (Jarvis, Schritt 2, optional):** Einstellungen › App › „Schon beim Sprechen handeln“
+- **Schon beim Sprechen handeln (Jarvis, Schritt 2, optional):** Einstellungen › Assistent › „Sofort handeln“
   lädt ein feingetuntes Laya-Modell (354 MB, GitHub-Release `laya-jarvis-1`, Größe und SHA-256 fest in
   `src-tauri/src/laya.rs`). Dann schreibt eine zweite OpenAI-Sitzung (`gpt-live-transcribe`, ~1,7 ct/min Sprechzeit)
   beim Sprechen mit; sobald ein Programm ganz genannt ist und Laya „starten“/„wechseln“ erkennt, startet die Notch
@@ -99,7 +103,7 @@ Mikrofon-Knopf oben rechts in der aufgeklappten Notch oder Tastenkürzel (Standa
   Seitenleiste, Songs/Künstler/Alben über die Suchadresse der App und den passenden „… wiedergeben“-Knopf
   (`screen.rs`, `spotify_local`). Das geht für alle; die Web-API unten ist optional (Spotify erlaubt seit Februar
   2026 je Entwickler-App nur 5 freigeschaltete Nutzer).
-- **Spotify direkt:** Nach dem Verbinden (Einstellungen › App, eigene Spotify-App mit Redirect-URI
+- **Spotify direkt:** Nach dem Verbinden (Einstellungen › Apps › Spotify, eigene Spotify-App mit Redirect-URI
   `http://127.0.0.1:8738/callback`, Anmeldung mit PKCE ohne geheimen Schlüssel) spielt Jarvis Playlists,
   Lieblingssongs, Songs, Künstler und Alben über die Spotify-Web-API ab (`src-tauri/src/spotify.rs`, Premium nötig).
   Das Erneuerungs-Token liegt mit Windows verschlüsselt in `spotify.bin`.
@@ -306,7 +310,7 @@ Browser-Seiten dürfen nur von `localhost`/`127.0.0.1`/`tauri://` aus schreiben 
 
 Xbox-Controller und alles, was sich per XInput meldet (GameSir, Steam Input …), auch während ein Spiel vorne ist (`src-tauri/src/gamepad.rs`, ohne Controller wird nur alle 250 ms nachgesehen):
 
-Alle drei Kombinationen lassen sich unter Einstellungen › App › Controller selbst belegen (**Aufnehmen**, Tasten gleichzeitig halten, loslassen): mindestens zwei Tasten, keine doppelt; halten mehrere Kombinationen gleichzeitig, gewinnt die längste. Standard:
+Alle drei Kombinationen lassen sich unter Einstellungen › Verhalten selbst belegen (Zeile anklicken, Tasten gleichzeitig halten, loslassen): mindestens zwei Tasten, keine doppelt; halten mehrere Kombinationen gleichzeitig, gewinnt die längste. Standard:
 
 | Kombination | Wirkung |
 |---|---|
@@ -318,7 +322,7 @@ Herausgeholt bleibt die Notch durchklickbar, Klicks gehen weiter ans Spiel. **Gr
 
 ## Live-Sport
 
-Einstellungen › **Sport**: oben eine Live-Leiste (Wappen 2:1 Wappen), Lieblingsteams als Wappen (Name im Tooltip; *Hinzufügen* öffnet ein Raster aller Wappen eines Wettbewerbs mit Suche), Wettbewerbe wählen (Bundesliga, 2. Bundesliga, 3. Liga, DFB-Pokal, Frauen-Bundesliga, Länderspiele Deutschland, WM/EM, Champions/Europa/Conference League, Premier League, LaLiga, Serie A, Ligue 1, NFL, NBA, WNBA, NHL, MLB; **Testspiele** der Vereine aus den gewählten Ligen und der Lieblingsteams kommen von selbst dazu), Lieblingsteams stehen immer vorn und in der Mitte, *Alle Spiele* oder *Nur meine Teams*. Überall stehen **Wappen statt Vereinsnamen**; ohne Wappen das Kürzel mit Strich in der Teamfarbe.
+Einstellungen › **Apps › Arena**: Lieblingsteams als Wappen (*+* öffnet ein Raster aller Wappen eines Wettbewerbs mit Suche), Wettbewerbe wählen (Bundesliga, 2. Bundesliga, 3. Liga, DFB-Pokal, Frauen-Bundesliga, Länderspiele Deutschland, WM/EM, Champions/Europa/Conference League, Premier League, LaLiga, Serie A, Ligue 1, NFL, NBA, WNBA, NHL, MLB; **Testspiele** der Vereine aus den gewählten Ligen und der Lieblingsteams kommen von selbst dazu), Lieblingsteams stehen immer vorn und in der Mitte, *Nur diese* blendet alle anderen Spiele aus. Überall stehen **Wappen statt Vereinsnamen**; ohne Wappen das Kürzel mit Strich in der Teamfarbe.
 
 - **Kleine Notch:** In der Mitte steht der Spielstand (Wappen `2:2` Wappen `• 68'`). Laufen mehrere Spiele, wechseln sie sich alle 8 s ab (Konferenz); nach einem Tor steht dieses Spiel eine Minute vorn, der Stand leuchtet kurz in der Farbe des Torschützen und sein Wappen hebt sich. Lieblingsteams zusätzlich eine Stunde vor Anpfiff und kurz nach Abpfiff.
 - **Meldungen:** Bei Toren (einstellbar: Toren / Wichtigem / Allem / Nie) rollt links unter der Notch ein Ball heraus und zieht nach rechts eine Kapsel auf: „TOOOOR!“, dann das Team, dann Schütze, Minute und Stand. Im Vollbild klappt nichts auf; bei *Am Rand* / *Nur anzeigen* zeigt sie 7 s den Spielstand klein (abschaltbar).
@@ -346,14 +350,14 @@ Echtes AirDrop geht unter Windows nicht – Apple funkt dafür über ein eigenes
 1. **LocalSend** (kostenlos, Open Source, App Store): Die Notch spricht das offene [LocalSend-Protokoll v2](https://github.com/localsend/protocol) und taucht in der App als Gerät „Notch · PC-Name“ auf.
    - iPhone → PC: Foto/Datei › Teilen › LocalSend › Notch. Die Notch klappt auf wie bei einem Anruf: **Annehmen** / **Ablehnen** / **Immer annehmen** (Gerät merken). Fortschritt als Zeile, danach „3 Fotos von Nojos iPhone“; die Dateien liegen in der Ablage und in `Downloads\Notch` (einstellbar). Text und Links aus LocalSend erscheinen zum **Kopieren** bzw. **Öffnen**.
    - PC → iPhone: LocalSend auf dem iPhone offen lassen, dann Ablage › Rechtsklick › **An iPhone senden** › Gerät; auf dem iPhone annehmen.
-2. **Ohne App (Browser):** iPhone-Knopf in der Ablage zeigt einen QR-Code. Mit der Kamera scannen → Seite in Safari zum Hochladen (Fotos/Dateien wählen) und zum Laden von Dateien, die man am PC über Rechtsklick › An iPhone senden › **Per QR-Code** anbietet (Fotos: gedrückt halten › Zu Fotos hinzufügen).
+2. **Gäste, ohne App (Browser):** Ablage › Für Gäste › **Code zeigen** (oder Einstellungen › iPhone › Gast) zeigt einen QR-Code, der nur Dateien erlaubt und nach 30 Minuten abläuft. Mit der Kamera scannen → Seite in Safari zum Hochladen (Fotos/Dateien wählen) und zum Laden von Dateien, die man am PC über Rechtsklick › An iPhone senden › **Per QR-Code** anbietet (Fotos: gedrückt halten › Zu Fotos hinzufügen).
 
-3. **Kurzbefehl „Notch“ (ohne App, empfohlen)** (`src-tauri/src/iphone.rs`, Einrichtungsseite `iphone-page.html`): Einstellungen › iPhone › Kurzbefehl › **Einrichten (QR-Code)**. Mit der iPhone-Kamera scannen koppelt das iPhone. Die Adresse für den Kurzbefehl nutzt den Rechnernamen (`http://<PC>.local:53317/k/…`, iOS findet ihn per Bonjour), damit sie eine neue IP übersteht. Die Seite bietet die Adresse zum Kopieren und den fertigen, signierten Kurzbefehl zum Laden (`src-tauri/src/Notch.shortcut`, fragt beim Hinzufügen nach der Adresse; Quelle `tools/shortcuts/notch.cherri`, erzeugt im [Cherri-Playground](https://playground.cherrilang.org) und dort über HubSign signiert, Anleitung im Kopf der Datei). Die Bauanleitung von Hand steht darunter zum Aufklappen.
+3. **Kurzbefehl „Notch“ (ohne App, empfohlen)** (`src-tauri/src/iphone.rs`, Einrichtungsseite `iphone-page.html`): iPhone-Knopf oben in der Notch oder Einstellungen › iPhone › **Koppeln**. Mit der iPhone-Kamera scannen koppelt das iPhone. Die Adresse für den Kurzbefehl nutzt den Rechnernamen (`http://<PC>.local:53317/k/…`, iOS findet ihn per Bonjour), damit sie eine neue IP übersteht. Die Seite bietet die Adresse zum Kopieren und den fertigen, signierten Kurzbefehl zum Laden (`src-tauri/src/Notch.shortcut`, fragt beim Hinzufügen nach der Adresse; Quelle `tools/shortcuts/notch.cherri`, erzeugt im [Cherri-Playground](https://playground.cherrilang.org) und dort über HubSign signiert, Anleitung im Kopf der Datei). Die Bauanleitung von Hand steht darunter zum Aufklappen.
    - Teilen-Menü › **Notch**: Dateien landen in der Ablage und im Empfangsordner („3 Fotos vom iPhone“, Dateien innerhalb von 8 s zählen als eine Sendung), ein einzelner Link öffnet sich im Browser, anderer Text steht in der Notch zum Kopieren bereit.
    - **Auf Rückseite tippen** (Bedienungshilfen) startet den Kurzbefehl ohne Eingabe: Die Zwischenablage des iPhones steht in der aufgeklappten Notch zum Kopieren bereit (Klick auf die Zeile); die Zwischenablage am PC bleibt bis dahin unverändert.
    - **Verbindungsanzeige:** Aufgeklappt zeigt eine Karte „iPhone“, ob es im WLAN ist (die Notch löst seine Adresse alle 20 s per ARP neu auf, ohne App, auch gesperrt; nach drei Fehlversuchen „nicht im WLAN · zuletzt …“), dazu den Akku, den der Kurzbefehl bei jeder Anfrage mitschickt (oder eine Automation „WLAN verbunden“ / „Ladegerät“ über `/hallo`). Kommt das iPhone ins WLAN, zeigt die kleine Notch kurz „Verbunden“. Die Karte belegt nie einen Platz in der kleinen Notch.
    - **PC → iPhone:** Ablage › Rechtsklick › An iPhone senden › *iPhone*, Explorer › Senden an › **iPhone (Notch)** (Schalter in Einstellungen › iPhone; legt eine Verknüpfung auf ein kleines PowerShell-Skript an, das die Pfade an `127.0.0.1:47800/iphone` schickt) oder an der iPhone-Karte **Zwischenablage senden**. Die Notch zeigt „Für iPhone bereit“ (1 Std., *Zurücknehmen*), danach „Auf dem iPhone“. Der Kurzbefehl ohne Eingabe fragt zuerst `/abholen`: liegt etwas bereit, holt er es (`/datei/<id>`, Fotos/Videos in die Fotos-App, sonst Sichern-Dialog, Text in die Zwischenablage), sonst schickt er seine Zwischenablage. Dateien werden gestreamt (auch große Videos, ohne sie in den Speicher zu laden). Alle Anfragen des Kurzbefehls stehen ohne Schlüssel in `iphone-log.txt` im App-Ordner.
-   - **Mitteilung (optional):** Einstellungen › iPhone › „Mitteilung aufs iPhone (ntfy)“ legt ein zufälliges Thema an (`iphone-ntfy.txt`); die Notch schickt an `ntfy.sh/<thema>` nur „NotchDrop · 2 Fotos“ (nie Namen oder Inhalte; das Symbol der Mitteilung ist auf iOS immer das der ntfy-App) mit Klick-Adresse `shortcuts://run-shortcut?name=Notch`. Auf dem iPhone die App ntfy, Thema von der Einrichtungsseite abonnieren. **NFC:** Automation „NFC“ › Kurzbefehl Notch ausführen = Antippen zum Austauschen.
+   - **Mitteilung (optional):** Einstellungen › iPhone › „Mitteilungen“ legt ein zufälliges Thema an (`iphone-ntfy.txt`); die Notch schickt an `ntfy.sh/<thema>` nur „NotchDrop · 2 Fotos“ (nie Namen oder Inhalte; das Symbol der Mitteilung ist auf iOS immer das der ntfy-App) mit Klick-Adresse `shortcuts://run-shortcut?name=Notch`. Auf dem iPhone die App ntfy, Thema von der Einrichtungsseite abonnieren. **NFC:** Automation „NFC“ › Kurzbefehl Notch ausführen = Antippen zum Austauschen.
    - Schnittstelle: `POST /k/<schlüssel>/senden?name=<datei>`, `POST /k/<schlüssel>/clip`, `GET /k/<schlüssel>/hallo`, `GET /k/<schlüssel>/abholen`, `GET /k/<schlüssel>/datei/<id>`, jeweils optional `akku` (0..1 oder 0..100) und `geraet`. Text oder Datei entscheidet die Notch (klein, UTF-8, kein Bild/PDF und ohne Dateiendung = Text).
    - Fester Schlüssel (128 Bit, `iphone-token.txt` im App-Ordner), **Entkoppeln** macht ihn ungültig. Prüfen: `cargo test --lib iphone`; ARP von Hand: `ARP_IP=<adresse> cargo test --lib arp_probe -- --ignored --nocapture`.
 
@@ -361,12 +365,12 @@ Sicherheit: Fremde Geräte werden jedes Mal gefragt (60 s, sonst abgelehnt); Upl
 
 ## Musik-Reaktion
 
-Einstellungen › Anzeige › Musik › **Notch reagiert auf Musik**: *Aus* (Standard) / *Auto* / *Eigene*, dazu **Stärke** (50–200 %). Die schwarze Notch verformt sich an allen drei freien Seiten (oben angedockt: links, unten, rechts; seitlich entsprechend gedreht), unten in der Mitte der Bass, zu den Enden Mitten und Höhen bis ~2,7 kHz; an der Bildschirmkante läuft es auf 8 px aus. Maximaler Ausschlag bei 100 %: 26 px kompakt, 54 px aufgeklappt.
+Einstellungen › Anzeige › Musik › **Animation**: *Aus* (Standard) / *Auto* / *Eigene*, dazu **Standardpegel** (50–200 %). Die schwarze Notch verformt sich an allen drei freien Seiten (oben angedockt: links, unten, rechts; seitlich entsprechend gedreht), unten in der Mitte der Bass, zu den Enden Mitten und Höhen bis ~2,7 kHz; an der Bildschirmkante läuft es auf 8 px aus. Maximaler Ausschlag bei 100 %: 26 px kompakt, 54 px aufgeklappt.
 
 - **Stile, die sich überlagern:** *Zacken* (scharfe Spitzen, Kick drückt weiter raus), *Welle* (weich, träge, wandernder Schwung), *Puls* (die ganze Kontur wölbt sich im Takt). Pro Punkt zählt der größte gewichtete Ausschlag.
 - **Auto:** Rust liefert Anteile je Stil (`music_style::weights`, weiche Übergänge aus Tempo, Taktdeutlichkeit, Schlagdichte, Bassanteil; z. B. Hardstyle ≈ Zacken 100 % + Puls 40 %), das Frontend blendet über ~1 s über. **Eigene:** Zacken, Welle, Puls frei kombinierbar (mindestens einer).
 - **Abgriff** (`spectrum.rs`): WASAPI-Loopback genau des Ausgangs, auf dem der Player spielt (z. B. „Sonar - Media“), sonst des Standardausgangs. Läuft nur, wenn die Einstellung an ist, Musik spielt und kein Vollbild-Programm vorne ist; sonst ist der Abgriff geschlossen.
-- **Analyse** (`music_style.rs`, getestet mit künstlichen Signalen): FFT (2048) alle 512 Samples, 24 logarithmische Bänder 40 Hz–16 kHz mit automatischer Aussteuerung; Schläge aus dem pegelrelativen spektralen Fluss (Bass doppelt) mit adaptiver Schwelle und Mindeststärke; Tempo aus der Autokorrelation der erkannten Schläge über 8 s (Halbtempo-Korrektur). Die Schwellen sind Startwerte; das Einstellungsfenster zeigt live Anteile, BPM und Takt.
+- **Analyse** (`music_style.rs`, getestet mit künstlichen Signalen): FFT (2048) alle 512 Samples, 24 logarithmische Bänder 40 Hz–16 kHz mit automatischer Aussteuerung; Schläge aus dem pegelrelativen spektralen Fluss (Bass doppelt) mit adaptiver Schwelle und Mindeststärke; Tempo aus der Autokorrelation der erkannten Schläge über 8 s (Halbtempo-Korrektur). Die Schwellen sind Startwerte.
 - **Zeichnen** (`src/music-react.ts`): fensterfüllender Canvas hinter der Form, Kontur aus der echten Form (inkl. runder Ecken), `requestAnimationFrame` nur solange Daten kommen; bei „Bewegung reduzieren“ aus.
 
 ### Controller-Karte
@@ -385,15 +389,21 @@ Handy-Nachrichten, Anrufe, Tore und Hinweise kommen als Kapsel unter der Notch (
 
 ## Kalender
 
-Reiter mit Monat und Tag, Abgleich in beide Richtungen über CalDAV (`src-tauri/src/kalender.rs`, `src/ical.ts`, `src/kalender.ts`). Verbinden unter Einstellungen › Kalender mit Apple-ID und app-spezifischem Passwort; es liegt verschlüsselt (DPAPI) auf dem Computer. Serien lassen sich nur als Ganzes auf eine andere Uhrzeit legen oder einzeln ändern, Termine mit Gästen und fremde Kalender nur ansehen.
+Reiter mit Monat und Tag, Abgleich in beide Richtungen über CalDAV (`src-tauri/src/kalender.rs`, `src/ical.ts`, `src/kalender.ts`). Verbinden unter Einstellungen › Apps › Kalender mit Apple-ID und app-spezifischem Passwort; es liegt verschlüsselt (DPAPI) auf dem Computer. Serien lassen sich nur als Ganzes auf eine andere Uhrzeit legen oder einzeln ändern, Termine mit Gästen und fremde Kalender nur ansehen.
+
+Schaltet eine Maustaste manchmal doppelt, hilft **Entprellen** in der Mauskarte: Kommt der zweite Klick schneller als die eingestellte Dauer (10 bis 100 ms) nach dem Loslassen, zählt er nicht. Ab Werk aus, gilt für alle Mäuse am PC (`src-tauri/src/prellen.rs`). Ein Ziehen, bei dem der Taster prellt, reißt trotzdem ab.
+
+### Geräte-Knopf
+
+Der Geräte-Knopf in der Leiste lässt Maus, Headset, Controller und AirPods als Kreise mit Akkuring heraustropfen, auch wenn sie aus sind (dann grau mit dem letzten Stand). Ein Klick lässt aus dem Kreis die Karte entstehen, beim Schließen geht sie dorthin zurück (`src/devices.ts`). Gezeigt wird, was die Notch schon einmal gesehen hat.
 
 ## AirPods (Windows)
 
-Geht das Case deiner gekoppelten AirPods in der Nähe auf, tropft eine Karte mit Akkustand aus der Notch. **Verbinden** holt den Ton an den PC, **Trennen** gibt ihn frei; die Kopplung zum iPhone bleibt, neu koppeln ist nicht nötig. Einmalig vorher: AirPods in den Windows-Bluetooth-Einstellungen koppeln. Abschalten unter Einstellungen › App. Erkannt wird am Namen „AirPods“ und an der Signalstärke – fremde AirPods direkt daneben können die Karte ebenfalls auslösen. Fremder Code: [docs/drittcode.md](docs/drittcode.md).
+Geht das Case deiner gekoppelten AirPods in der Nähe auf, tropft eine Karte mit Akkustand aus der Notch. **Verbinden** holt den Ton an den PC, **Trennen** gibt ihn frei; die Kopplung zum iPhone bleibt, neu koppeln ist nicht nötig. Einmalig vorher: AirPods in den Windows-Bluetooth-Einstellungen koppeln. Abschalten unter Einstellungen › Verhalten. Erkannt wird am Namen „AirPods“ und an der Signalstärke – fremde AirPods direkt daneben können die Karte ebenfalls auslösen. Fremder Code: [docs/drittcode.md](docs/drittcode.md).
 
 ## Updates
 
-Notch prüft 20 s nach dem Start und danach alle 6 h, ob es auf GitHub eine neue Version gibt (Tray oder Einstellungen › App › **Nach Updates suchen** prüft sofort). **Mit Windows starten** (Einstellungen › App) trägt die laufende `notch-bar.exe` unter `HKCU\Software\Microsoft\Windows\CurrentVersion\Run` ein (`src-tauri/src/autostart.rs`, ohne Adminrechte). Gibt es eine, erscheint in der Notch „Update verfügbar“ mit **Installieren** / **Später**; installiert wird nur nach Klick und nur, wenn das Update mit dem Schlüssel aus `tauri.conf.json` (`plugins.updater.pubkey`) signiert ist.
+Notch prüft 20 s nach dem Start und danach alle 6 h, ob es auf GitHub eine neue Version gibt (Tray oder Einstellungen › System › **Suchen** prüft sofort). **Mit Windows starten** (Einstellungen › System) trägt die laufende `notch-bar.exe` unter `HKCU\Software\Microsoft\Windows\CurrentVersion\Run` ein (`src-tauri/src/autostart.rs`, ohne Adminrechte). Gibt es eine, erscheint in der Notch „Update verfügbar“ mit **Installieren** / **Später**; installiert wird nur nach Klick und nur, wenn das Update mit dem Schlüssel aus `tauri.conf.json` (`plugins.updater.pubkey`) signiert ist.
 
 Neue Version veröffentlichen: Version in `package.json`, `src-tauri/Cargo.toml` und `src-tauri/tauri.conf.json` anheben, committen, Tag `v<version>` pushen. Der Workflow `.github/workflows/release.yml` baut, signiert (Secret `TAURI_SIGNING_PRIVATE_KEY`) und lädt Installer und `latest.json` ins Release. Der private Schlüssel liegt lokal in `%USERPROFILE%\.tauri\nojo-updater.key` und gehört nie ins Repo.
 

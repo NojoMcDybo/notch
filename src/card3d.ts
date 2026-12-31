@@ -3,15 +3,13 @@
  * Gemeinsam fuer Controller (padcard.ts) sowie Maus und Headset (devicecard.ts): Kopf 48, Bild 152, Knoepfe 52.
  */
 import { punch } from "./airpods";
+import { BACK_FROM_MS, layCard, type Box, type Origin } from "./origin";
 import { pad3d, type Model, type Pad3D } from "./pad3d.js";
 import "./padcard.css";
-
-type Box = { x: number; y: number; w: number; h: number };
 
 const W = 320;
 /** Kopf 48 + Bild 152 + Knoepfe 52, dazu 16 Rand und 12 / 12 / 8 dazwischen */
 const H = 292;
-const GAP = 16;
 const STAY_MS = 15_000;
 const BACK_MS = 600;
 
@@ -33,6 +31,9 @@ export abstract class Card3D {
   protected on = false;
   protected visible = false;
   protected msg = "";
+  /** aus einem Kreis entstanden (devices.ts): dorthin geht sie auch zurueck */
+  protected origin: Origin | null = null;
+  private at = { x: 0, y: 0 };
   private stayTimer = 0;
   private hideTimer = 0;
   private msgTimer = 0;
@@ -76,18 +77,12 @@ export abstract class Card3D {
   place(notch: Box, dock: string, allowed: boolean): Box | null {
     this.visible = this.on && allowed;
     if (!this.on) return null;
-    const x = dock === "top" ? (innerWidth - W) / 2 : dock === "left" ? notch.x + notch.w + GAP : notch.x - GAP - W;
-    const y = dock === "top" ? notch.y + notch.h + GAP : (innerHeight - H) / 2;
-    const home = dock === "top" ? { x: innerWidth / 2, y: notch.h - 12 }
-      : { x: dock === "left" ? notch.x + notch.w - 12 : notch.x + 12, y: innerHeight / 2 };
-    const set = (el: HTMLElement, v: Record<string, number>) =>
-      Object.entries(v).forEach(([k, n]) => el.style.setProperty(k, `${Math.round(n)}px`));
-    for (const el of [this.goo, this.card]) set(el, { "--x": x, "--y": y });
-    set(this.goo, { "--hx": home.x, "--hy": home.y, "--hw": dock === "top" ? 90 : 22, "--hh": dock === "top" ? 22 : 90 });
-    this.goo.classList.toggle("hidden", !allowed);
-    this.card.classList.toggle("hidden", !allowed);
-    return allowed ? { x, y, w: W, h: H } : null;
+    this.at = layCard(this.goo, this.card, notch, dock, { w: W, h: H }, this.origin, allowed);
+    return allowed ? { ...this.at, w: W, h: H } : null;
   }
+
+  /** offen (nicht mehr, sobald sie zurueckfliesst) */
+  get out() { return this.on && this.card.classList.contains("out"); }
 
   close() {
     this.hide();
@@ -96,16 +91,18 @@ export abstract class Card3D {
 
   protected q<T extends HTMLElement>(s: string) { return this.card.querySelector<T>(s)!; }
 
-  protected open() {
+  /** ohne `origin` tropft sie aus der Notch; ist sie schon offen, behaelt sie ihren Rueckweg */
+  protected open(origin: Origin | null = null) {
     clearTimeout(this.hideTimer);
     const fresh = !this.on;
+    if (fresh) this.origin = origin;
     this.on = true;
     this.msg = "";
     this.watch(true);
     if (fresh) {
+      this.redraw(); // erst an die Ausgangslage setzen ...
       this.goo.classList.add("live");
       this.card.classList.add("live");
-      this.redraw(); // erst an die Ausgangslage setzen ...
       void this.card.offsetWidth; // ... dann von dort aus animieren
       requestAnimationFrame(this.tick);
     }
@@ -115,13 +112,15 @@ export abstract class Card3D {
       try { this.view = pad3d(this.q<HTMLCanvasElement>("canvas"), load); } catch (e) { console.error("[karte]", e); this.view = null; }
       this.view?.big(true);
     }
-    // erst wenn der Tropfen angekommen ist
-    window.setTimeout(() => { if (this.on) this.view?.show(this.model()).catch((e) => console.error("[karte]", e)); }, 260);
+    // aus der Notch: erst wenn der Tropfen angekommen ist. Aus dem Kreis fliegt das Bild des Geraets herein, darunter steht das Modell schon
+    if (fresh) this.origin?.go(this.at);
+    window.setTimeout(() => { if (this.on) this.view?.show(this.model(), !!this.origin && fresh).catch((e) => console.error("[karte]", e)); }, this.origin ? 0 : 260);
     this.arm();
   }
 
   protected hide() {
-    if (!this.on) return;
+    if (!this.on || !this.card.classList.contains("out")) return;
+    this.origin?.leave(this.at);
     clearTimeout(this.stayTimer);
     this.watch(false);
     this.goo.classList.remove("out");
@@ -132,8 +131,10 @@ export abstract class Card3D {
       this.view?.hide();
       this.goo.classList.remove("live");
       this.card.classList.remove("live");
+      this.origin?.back();
+      this.origin = null;
       this.redraw();
-    }, BACK_MS);
+    }, this.origin ? BACK_FROM_MS : BACK_MS);
   }
 
   protected arm() {

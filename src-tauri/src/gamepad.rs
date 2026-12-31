@@ -1,7 +1,7 @@
 //! Controller-Kuerzel (Windows: XInput, Mac: GameController — funktioniert auch, waehrend ein Spiel vorne ist;
 //! Xbox-/PlayStation-Controller und alles, was sich als solcher meldet). RB = R1, RT = R2, rechter Stick = R3.
 //!
-//! Die Kombinationen sind einstellbar (Einstellungen › App › Controller, settings "/shortcuts/pad"); Standard:
+//! Die Kombinationen sind einstellbar (Einstellungen › Verhalten, settings "/shortcuts/pad"); Standard:
 //!   Steuerkreuz links + RB   Notch klein heraus   } nur im Vollbild mit "Im Vollbild: Am Rand";
 //!   Steuerkreuz links + RT   Notch aufgeklappt    } nochmal = weg, sonst nach 10 s von selbst
 //!   Steuerkreuz links + R3   Sprachassistent: nach 1,5 s Halten hoert er zu, solange gedrueckt (immer)

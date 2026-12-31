@@ -29,3 +29,22 @@
 .dv-card .pc-bat i { flex: none; width: var(--p); max-width: 18px; transition: width 0.5s var(--settle); }
 .pc-acts button b { font-size: 14px; line-height: 19px; font-weight: 600; color: #fff; font-variant-numeric: tabular-nums; }
 .pc-acts button[disabled] { cursor: default; background: #131315; }
+/* DPI-Stufen: ein Punkt je Stufe */
+.dv-steps { display: flex; gap: 4px; margin-top: 1px; }
+.dv-steps i { width: 4px; height: 4px; border-radius: 2px; background: rgba(255, 255, 255, 0.28); transition: width 0.2s var(--settle), background 0.2s; }
+.dv-steps i.on { width: 12px; background: #fff; }
+/* Entprellen: Schalter, Regler, Wert, Fertig in der Zeile der Knoepfe */
+.pc-acts.tune { align-items: center; gap: 12px; padding: 0 8px 0 14px; border-radius: 16px; background: #1c1c1f; }
+.pc-acts.tune button { flex: none; border-radius: 50%; }
+.pc-acts .dv-sw { width: 40px; height: 24px; border-radius: 12px !important; background: #3a3a3e; justify-items: start; padding: 2px; }
+.pc-acts .dv-sw:hover { background: #48484d; }
+.pc-acts .dv-sw i { width: 20px; height: 20px; border-radius: 50%; background: #fff; transition: transform 0.35s var(--spring); }
+.pc-acts .dv-sw.on { background: #30d158; }
+.pc-acts .dv-sw.on i { transform: translateX(16px); }
+.pc-acts input { flex: 1; min-width: 0; height: 24px; margin: 0; appearance: none; background: none; cursor: pointer; transition: opacity 0.2s; }
+.pc-acts.idle input, .pc-acts.idle .dv-ms { opacity: 0.45; }
+.pc-acts input::-webkit-slider-runnable-track { height: 4px; border-radius: 2px; background: linear-gradient(90deg, #fff var(--f), #ffffff2e var(--f)); }
+.pc-acts input::-webkit-slider-thumb { appearance: none; width: 18px; height: 18px; margin-top: -7px; border-radius: 50%; background: #fff; box-shadow: 0 1px 4px rgba(0, 0, 0, 0.5); }
+.pc-acts .dv-ms { width: 48px; text-align: right; font-size: 13px; font-weight: 600; color: #fff; font-variant-numeric: tabular-nums; }
+.pc-acts .dv-ok { width: 36px; height: 36px; background: #0a84ff; color: #fff; }
+.pc-acts .dv-ok:hover { background: #2b95ff; }

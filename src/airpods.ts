@@ -6,6 +6,7 @@
  * Notch bleibt dabei, wie sie ist.
  */
 import "./airpods.css";
+import { BACK_FROM_MS, layCard, type Box, type Origin } from "./origin";
 
 export type AirPods = {
   /** zaehlt jedes neue Oeffnen des Case: nur dann erscheint die Karte (wieder) */
@@ -19,13 +20,9 @@ export type AirPods = {
   case: number | null;
 };
 
-type Box = { x: number; y: number; w: number; h: number };
-type Rect = Box;
 type Phase = "ready" | "busy" | "done" | "failed";
 
 export const CARD = { w: 320, h: 200 };
-/** Abstand zur Notch = Randabstand der Karte */
-const GAP = 16;
 /** so lange bleibt die Karte, wenn man sie nicht anfasst */
 const STAY_MS = 15_000;
 /** so lange steht „Verbunden“, bevor sie zurueckfliesst */
@@ -58,7 +55,7 @@ function ripple(button: HTMLElement, e: PointerEvent) {
 }
 
 /** eigene, vereinfachte Zeichnung: Case geht auf, Stoepsel kommen heraus */
-function art() {
+export function art() {
   const bud = (x: number, flip: number) => `<g transform="translate(${x} 22) scale(${flip} 1)">
     <rect x="-7" y="22" width="13" height="50" rx="6.5" fill="url(#ap-white)"/>
     <rect x="-5" y="62" width="9" height="7" rx="3" fill="#8e8e96"/>
@@ -85,6 +82,9 @@ export class AirPodsCard {
   private data: AirPods | null = null;
   private seen = -1;
   private on = false;
+  /** aus einem Kreis entstanden (devices.ts): dorthin geht sie auch zurueck */
+  private origin: Origin | null = null;
+  private at = { x: 0, y: 0 };
   private phase: Phase = "ready";
   private error = "";
   /** laufender oder letzter Klick war „Trennen“ (nicht aus `connected` ableiten: das aendert sich mittendrin) */
@@ -152,7 +152,7 @@ export class AirPodsCard {
         this.phase = "ready";
       }
       this.show();
-    } else if (!d.open && this.phase === "ready" && Date.now() - this.touched > 2000) this.hide();
+    } else if (!d.open && !this.origin && this.phase === "ready" && Date.now() - this.touched > 2000) this.hide();
     this.paint();
     this.io.changed();
   }
@@ -161,35 +161,36 @@ export class AirPodsCard {
    * Lage setzen. `notch`: Form der Notch im Fenster, `allowed`: false im Vollbild.
    * Gibt die Flaeche der Karte zurueck (Mausfangbereich), solange sie sichtbar ist.
    */
-  place(notch: Box, dock: string, allowed: boolean): Rect | null {
+  place(notch: Box, dock: string, allowed: boolean): Box | null {
     if (!this.on) return null;
-    const x = dock === "top" ? (innerWidth - CARD.w) / 2 : dock === "left" ? notch.x + notch.w + GAP : notch.x - GAP - CARD.w;
-    const y = dock === "top" ? notch.y + notch.h + GAP : (innerHeight - CARD.h) / 2;
-    // Ausgangspunkt: Rand der Notch, aus dem der Tropfen waechst
-    const home = dock === "top" ? { x: innerWidth / 2, y: notch.h - 12 }
-      : { x: dock === "left" ? notch.x + notch.w - 12 : notch.x + 12, y: innerHeight / 2 };
-    const set = (el: HTMLElement, v: Record<string, number>) =>
-      Object.entries(v).forEach(([k, n]) => el.style.setProperty(k, `${Math.round(n)}px`));
-    set(this.goo, { "--x": x, "--y": y, "--hx": home.x, "--hy": home.y, "--hw": dock === "top" ? 90 : 22, "--hh": dock === "top" ? 22 : 90 });
-    set(this.card, { "--x": x, "--y": y });
-    this.goo.classList.toggle("hidden", !allowed);
-    this.card.classList.toggle("hidden", !allowed);
-    return allowed ? { x, y, w: CARD.w, h: CARD.h } : null;
+    this.at = layCard(this.goo, this.card, notch, dock, CARD, this.origin, allowed);
+    return allowed ? { ...this.at, ...CARD } : null;
   }
 
-  private show() {
+  /** aus dem Kreis geoeffnet: geht auch, wenn die AirPods gerade nicht in der Naehe sind */
+  openFrom(origin: Origin, d: AirPods) {
+    this.data = d;
+    if (this.phase !== "busy") this.phase = "ready";
+    this.show(origin);
+    this.paint();
+    this.io.changed();
+  }
+
+  private show(origin: Origin | null = null) {
     clearTimeout(this.hideTimer);
     const fresh = !this.on;
+    if (fresh) this.origin = origin;
     this.on = true;
     this.error = "";
     if (fresh) {
+      this.io.changed(); // erst an die Ausgangslage setzen ...
       this.goo.classList.add("live");
       this.card.classList.add("live");
-      this.io.changed(); // erst an die Ausgangslage setzen ...
       void this.card.offsetWidth; // ... dann von dort aus animieren
     }
     this.goo.classList.add("out");
     this.card.classList.add("out");
+    if (fresh) this.origin?.go(this.at);
     this.arm();
   }
 
@@ -199,13 +200,17 @@ export class AirPodsCard {
     if (this.on && this.phase !== "busy") this.stayTimer = window.setTimeout(() => this.close(), STAY_MS);
   }
 
+  /** offen (nicht mehr, sobald sie zurueckfliesst) */
+  get out() { return this.on && this.card.classList.contains("out"); }
+
   close() {
     this.hide();
     this.io.changed();
   }
 
   private hide() {
-    if (!this.on) return;
+    if (!this.on || !this.card.classList.contains("out")) return;
+    this.origin?.leave(this.at);
     clearTimeout(this.stayTimer);
     this.goo.classList.remove("out");
     this.card.classList.remove("out");
@@ -214,8 +219,10 @@ export class AirPodsCard {
       this.on = false;
       this.goo.classList.remove("live");
       this.card.classList.remove("live");
+      this.origin?.back();
+      this.origin = null;
       this.io.changed();
-    }, BACK_MS);
+    }, this.origin ? BACK_FROM_MS : BACK_MS);
   }
 
   private async press() {
@@ -257,7 +264,7 @@ export class AirPodsCard {
     if (!d) return;
     const q = (s: string) => this.card.querySelector<HTMLElement>(s)!;
     q(".ap-title").textContent = d.name;
-    q(".ap-status").textContent = this.phase === "failed" ? this.error : d.connected ? "Mit diesem PC verbunden" : "In deiner Nähe";
+    q(".ap-status").textContent = this.phase === "failed" ? this.error : d.connected ? "Mit diesem PC verbunden" : d.open ? "In deiner Nähe" : "Nicht verbunden";
     // schwaecherer Stoepsel zaehlt
     const buds = [d.left, d.right].filter((n): n is number => n != null);
     for (const [row, pct] of [[".ap-r1", buds.length ? Math.min(...buds) : null], [".ap-r2", d.case]] as const) {

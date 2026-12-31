@@ -141,11 +141,13 @@ export function pad3d(cv,load){
   }}
  const still=matchMedia("(prefers-reduced-motion:reduce)");
  /** Kommt liegend von unten, zeigt erst die Schultertasten und richtet sich dann auf. Kantenlicht zuerst, dann das Hauptlicht, zuletzt ein Lichtstreif */
- function rise(){aim();s.z.v=s.z.t;Object.assign(s.y,{v:-.85,s:0,t:0});Object.assign(s.p,{v:1.75,s:0,t:rest.p});Object.assign(s.w,{v:rest.w+.5,s:0,t:rest.w});Object.assign(s.key,{v:0,s:0,t:0});Object.assign(s.rim,{v:0,s:0,t:1});last=t0=performance.now();sweep=9;
-  if(still.matches){for(const n of["y","p","w"])s[n].v=s[n].t;s.key.v=s.key.t=s.rim.v=1}dirty=true}
+ function rise(there){aim();s.z.v=s.z.t;Object.assign(s.y,{v:-.85,s:0,t:0});Object.assign(s.p,{v:1.75,s:0,t:rest.p});Object.assign(s.w,{v:rest.w+.5,s:0,t:rest.w});Object.assign(s.key,{v:0,s:0,t:0});Object.assign(s.rim,{v:0,s:0,t:1});last=t0=performance.now();sweep=9;
+  if(still.matches){for(const n of["y","p","w"])s[n].v=s[n].t;s.key.v=s.key.t=s.rim.v=1}dirty=true;
+  // steht schon (das Bild aus dem Kreis ist gerade hier gelandet): keine Vorstellung, kein Lichtstreif
+  if(there){for(const n of["y","p","w"])s[n].v=s[n].t;s.key.v=s.key.t=s.rim.v=1;t0-=2700}}
  let t0=-1e9,gone=0;
  const api={
-  async show(k){next=k;const mo=await get(k);if(next!==k)return;if(cur.mo&&cur.k!==k&&s.y.v>-.4&&!still.matches){s.y.t=-1;s.p.t=1.2;s.key.t=.1;gone=performance.now()+300;api._n=()=>{cur.k=k;cur.mo=mo;rise()}}else{cur.k=k;cur.mo=mo;rise()}},
+  async show(k,there){next=k;const mo=await get(k);if(next!==k)return;if(cur.mo&&cur.k!==k&&s.y.v>-.4&&!still.matches){s.y.t=-1;s.p.t=1.2;s.key.t=.1;gone=performance.now()+300;api._n=()=>{cur.k=k;cur.mo=mo;rise()}}else{cur.k=k;cur.mo=mo;rise(there)}},
   hide(){cur.mo=null;gone=0;dirty=true},
   big(on){big=on;aim();if(performance.now()-t0>0&&!gone&&s.y.t===0){s.p.t=rest.p;s.w.t=rest.w}},
   /** Lage des echten Controllers gegen die Ruhelage, in Bogenmass: vor/zurueck, drehen, kippen */
