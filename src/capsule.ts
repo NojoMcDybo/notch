@@ -11,7 +11,11 @@ import { calm, leave, slideIn } from "./glide";
 import { icon } from "./nojo/nojo-ui";
 import "./capsule.css";
 
-export type NoteAct = { label: string; main?: boolean; color?: string; run: () => void };
+export type NoteAct = {
+  label: string; main?: boolean; color?: string; run: () => void;
+  /** nach dem Klick zieht sich die Kapsel zu einem Kreis zusammen, den `into` dann uebernimmt; `false` = geht gerade nicht */
+  into?: () => (() => void) | false;
+};
 export type Note = {
   id: string;
   color?: string;
@@ -28,11 +32,16 @@ export type Note = {
   hint?: string;
   /** steht mit Knoepfen da, bis sie erledigt ist (Anruf, Anfrage) */
   sticky?: boolean;
+  /** Knoepfe rund in der Zeile statt darunter (Koppeln: Haken und Kreuz) */
+  round?: boolean;
   goal?: boolean;
 };
 type Box = { x: number; y: number; w: number; h: number };
 
 const W = 320, H = 56, GAP = 16;
+/** Kreis eines Geraets (devices.ts) und wie lange die Kapsel braucht, um einer zu werden */
+const DOT = 72, DOT_MS = 440;
+const TICK = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>', CROSS = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7L7 17"/></svg>';
 /** so lange steht eine Meldung; kommt schon die naechste, reicht SHORT */
 const STAY = 6000, SHORT = 2200, AFTER_HOVER = 2500;
 /**
@@ -119,7 +128,7 @@ export class Capsule {
       : { x: dock === "left" ? notch.x + notch.w - 28 : notch.x + 6, y: innerHeight / 2 - 45, w: 22, h: 90 };
     this.at = { x, y, w: W, h: this.at.h };
     const s = this.el.style;
-    for (const [k, v] of Object.entries({ x, y, sx: this.startX, hx: home.x, hy: home.y, hw: home.w, hh: home.h, nh: notch.y + notch.h })) s.setProperty(`--${k}`, `${Math.round(v)}px`);
+    for (const [k, v] of Object.entries({ x, y, kx: top ? x + (W - DOT) / 2 : dock === "left" ? x : x + W - DOT, ky: top ? y : (innerHeight - DOT) / 2, sx: this.startX, hx: home.x, hy: home.y, hw: home.w, hh: home.h, nh: notch.y + notch.h })) s.setProperty(`--${k}`, `${Math.round(v)}px`);
     return this.cur ? { ...this.at } : null;
   }
 
@@ -175,7 +184,7 @@ export class Capsule {
     clearTimeout(this.hoverTimer);
     this.cur = null;
     this.over = this.grown = this.playing = false;
-    this.el.classList.remove("da", "auf", "ball", "goal", "team");
+    this.el.classList.remove("da", "auf", "ball", "goal", "team", "kreis");
     void this.el.offsetWidth;
     this.el.classList.remove("out");
     this.changed();
@@ -195,6 +204,13 @@ export class Capsule {
     const sub = mk("", n.sub, "span");
     txt.append(mk("", n.title, "b"), sub);
     head.append(pic, txt);
+    if (n.round) for (const a of [...n.acts ?? []].sort((x, y) => Number(!!x.main) - Number(!!y.main))) {
+      const b = this.button(n, a, `fe-rund${a.main ? " ja" : ""}`);
+      b.innerHTML = a.main ? TICK : CROSS;
+      b.setAttribute("aria-label", a.label);
+      b.title = a.label;
+      head.append(b);
+    }
     if (n.right) head.append(mk(n.score ? "fe-stand" : "fe-app", n.right));
     const more = mk("fe-voll");
     if (n.lines?.length) {
@@ -202,12 +218,12 @@ export class Capsule {
       for (const [a, b] of n.lines) { const li = mk("", undefined, "li"); li.append(mk("", a, "i"), mk("", b, "span")); l.append(li); }
       more.append(l);
     } else if (n.sub) more.append(mk("", n.sub, "p"));
-    if (n.acts?.length) {
+    if (n.acts?.length && !n.round) {
       const row = mk("fe-akt");
       for (const a of n.acts) {
-        const b = mk(a.main ? "main" : "", a.label, "button");
+        const b = this.button(n, a, a.main ? "main" : "");
+        b.textContent = a.label;
         if (a.color) b.style.background = a.color;
-        b.addEventListener("click", () => { a.run(); this.drop(n.id); });
         row.append(b);
       }
       more.append(row);
@@ -216,10 +232,40 @@ export class Capsule {
     const old = this.el.querySelector(":scope > .fe-in:not([aria-hidden])");
     if (old) old.replaceWith(box); else this.el.prepend(box);
     // passt der Text schon in die Zeile, gibt es beim Zeigen nichts Neues
-    const cut = sub.scrollWidth > sub.clientWidth + 1;
-    if (!n.lines?.length && !cut) more.querySelector("p")?.remove();
+    this.el.classList.toggle("rund", !!n.round);
+    const cut = !n.round && sub.scrollWidth > sub.clientWidth + 1;
+    if (n.round || (!n.lines?.length && !cut)) more.querySelector("p")?.remove();
     this.el.classList.toggle("text", !n.lines?.length && cut);
     this.grow(!!n.sticky || (this.over && !fresh), true);
+  }
+
+  private button(n: Note, a: NoteAct, cls: string) {
+    const b = mk(cls, undefined, "button");
+    b.addEventListener("click", () => {
+      const into = a.into?.();
+      a.run();
+      if (into && this.cur?.id === n.id) this.shrink(into); else this.drop(n.id);
+    });
+    return b;
+  }
+
+  /** zum Kreis zusammenziehen; steht er, uebernimmt ihn das Geraet an derselben Stelle */
+  private shrink(into: () => void) {
+    this.stop();
+    clearTimeout(this.closeTimer);
+    clearTimeout(this.hoverTimer);
+    const c = this.el.classList, id = this.cur!.id;
+    // solange noch „belegt“: eine neue Meldung wartet, bis der Kreis haengt
+    this.cur = { ...this.cur!, id: `${id}:kreis`, sticky: true };
+    c.add("kreis");
+    this.later(() => {
+      into();
+      c.add("weg");
+      c.remove("kreis", "rund");
+      this.done();
+      void this.el.offsetWidth;
+      c.remove("weg");
+    }, still() ? 0 : DOT_MS);
   }
 
   private grow(on: boolean, quiet = false) {

@@ -1,5 +1,5 @@
 /**
- * Geraete-Knopf in der Notch: Maus, Headset, Controller und AirPods tropfen als Kreise mit Akkuring heraus, auch wenn sie
+ * Geraete-Knopf in der Notch: iPhone, Maus, Headset, Controller und AirPods tropfen als Kreise mit Akkuring heraus, auch wenn sie
  * aus sind (dann grau mit dem letzten Stand). Ein Klick laesst aus dem Kreis die Karte des Geraets entstehen: der Koerper
  * waechst (layCard, airpods.css), das Bild fliegt an seinen Platz in der Karte. Beim Schliessen geht es denselben Weg zurueck.
  *
@@ -11,10 +11,11 @@ import { aim, calm, spring, step } from "./detach";
 import type { DeviceInfo } from "./devicecard";
 import { GAP, type Box, type Origin } from "./origin";
 import type { PadInfo } from "./padcard";
+import { PHONE_ART, type PhoneInfo } from "./phonecard";
 
-export type Known = { mouse?: DeviceInfo; headset?: DeviceInfo; pad?: PadInfo; pods?: AirPods };
+export type Known = { phone?: PhoneInfo; mouse?: DeviceInfo; headset?: DeviceInfo; pad?: PadInfo; pods?: AirPods };
 export type DevId = keyof Known;
-const IDS: DevId[] = ["mouse", "headset", "pad", "pods"];
+const IDS: DevId[] = ["phone", "mouse", "headset", "pad", "pods"];
 
 /** Durchmesser und Abstand der Kreise */
 const D = 72, STEP = D + GAP;
@@ -22,6 +23,7 @@ const STAY_MS = 6000;
 const PACE = 1.2;
 /** Bild im Kreis: gleich gross wie in der Karte (w, h an der Stelle x, y), nur verkleinert (f) und auf die Mitte des Geraets gesetzt */
 const PIC = {
+  phone: { x: 16, y: 64, w: 288, h: 152, f: 0.27, cx: 0, cy: 0 },
   mouse: { x: 16, y: 64, w: 288, h: 152, f: 0.36, cx: -2.5, cy: -4 },
   headset: { x: 16, y: 64, w: 288, h: 152, f: 0.33, cx: -2, cy: 0 },
   pad: { x: 16, y: 64, w: 288, h: 152, f: 0.27, cx: 0, cy: 1 },
@@ -41,6 +43,9 @@ function face(id: DevId, k: Known): Face {
   if (id === "pods") {
     const d = k.pods!, buds = [d.left, d.right].filter((n): n is number => n != null);
     [name, on, pct] = [d.name, d.connected || d.open, buds.length ? Math.min(...buds) : d.case];
+  } else if (id === "phone") {
+    const d = k.phone!;
+    [name, on, pct] = [d.name, d.on, d.battery];
   } else {
     const d = k[id]!;
     [name, on, pct, charging] = [d.name, d.on, d.battery, d.charging];
@@ -53,7 +58,8 @@ function picture(id: DevId, k: Known) {
   el.className = "gr-pic";
   el.style.width = `${p.w}px`;
   el.style.height = `${p.h}px`;
-  if (id === "pods") el.innerHTML = art();
+  if (id === "phone") el.innerHTML = PHONE_ART;
+  else if (id === "pods") el.innerHTML = art();
   else el.innerHTML = `<img src="/controller/${id === "pad" ? k.pad!.kind : id}.webp" alt="" draggable="false">`;
   return el;
 }
@@ -114,9 +120,26 @@ export class Devices {
       d = { ...n, left: n.left ?? o.left, right: n.right ?? o.right, case: n.case ?? o.case } as unknown as NonNullable<Known[K]>;
     }
     this.known[id] = d as Known[K];
-    try { localStorage.setItem("devices", JSON.stringify(this.known)); } catch { /* dann eben ohne Gedaechtnis */ }
+    this.save();
     const it = this.items.find((i) => i.id === id);
     if (it) this.paint(it);
+  }
+
+  private save() {
+    try { localStorage.setItem("devices", JSON.stringify(this.known)); } catch { /* dann eben ohne Gedaechtnis */ }
+  }
+
+  /** entkoppelt: nicht mehr zeigen (haengt der Kreis gerade, erst beim naechsten Mal) */
+  forget(id: DevId) {
+    if (!this.known[id] || this.open) return;
+    delete this.known[id];
+    this.save();
+  }
+
+  /** ein Kreis, der schon an seinem Platz haengt: aus der Kapsel geworden (capsule.ts, Koppeln) */
+  hang(id: DevId) {
+    if (this.open) return;
+    this.show([id], true);
   }
 
   /** schon einmal ein Geraet gesehen? */
@@ -129,14 +152,14 @@ export class Devices {
     if (this.open) this.close(); else this.show();
   }
 
-  private show() {
-    const ids = IDS.filter((id) => this.known[id]);
+  private show(ids = IDS.filter((id) => this.known[id]), there = false) {
     if (!ids.length) return;
     clearTimeout(this.stay);
     this.open = true;
     this.active = null;
     this.items.forEach((i) => { i.el.remove(); i.blob.remove(); i.thread.remove(); });
     this.items = ids.map((id) => this.make(id));
+    if (there) for (const it of this.items) { Object.assign(it, { d: spring(GAP + D / 2), a: spring(0), s: spring(D) }); it.el.classList.add("here"); }
     this.box.classList.add("live");
     this.io.watch(true);
     this.io.changed(); // Lage setzen, bevor sich etwas bewegt

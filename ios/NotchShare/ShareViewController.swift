@@ -7,6 +7,7 @@ final class ShareViewController: UIViewController {
     private let label = UILabel()
     private let bar = UIProgressView(progressViewStyle: .default)
     private let spinner = UIActivityIndicatorView(style: .medium)
+    private let buttons = UIStackView()
 
     override func viewDidLoad() {
         super.viewDidLoad()
@@ -23,7 +24,9 @@ final class ShareViewController: UIViewController {
         label.text = "Notch"
         spinner.startAnimating()
         bar.isHidden = true
-        let stack = UIStackView(arrangedSubviews: [label, spinner, bar])
+        let stack = UIStackView(arrangedSubviews: [label, spinner, bar, buttons])
+        buttons.axis = .vertical
+        buttons.spacing = 8
         stack.axis = .vertical
         stack.spacing = 14
         stack.translatesAutoresizingMaskIntoConstraints = false
@@ -42,13 +45,23 @@ final class ShareViewController: UIViewController {
     }
 
     private func run() async {
-        guard let pairing = PairingStore.load() else {
+        let pairings = PairingStore.load()
+        guard !pairings.isEmpty else {
             return finish("Erst die Notch-App öffnen und mit dem PC koppeln.", ok: false)
         }
         label.text = "Verbinde …"
-        let r = await NotchNet.resolve(pairing, preferred: nil)
-        guard let base = r.base else {
-            return finish("PC nicht erreichbar.\n\(r.detail)", ok: false)
+        // alle zugleich fragen, wer antwortet; ein ausgeschalteter PC haelt so nicht auf
+        let tries = pairings.map { p in Task { (p.name, await NotchNet.resolve(p, preferred: nil)) } }
+        var up: [(name: String, base: String)] = []
+        var detail = ""
+        for t in tries {
+            let (name, r) = await t.value
+            if let b = r.base { up.append((name, b)) } else { detail += r.detail }
+        }
+        guard !up.isEmpty else { return finish("PC nicht erreichbar.\n\(detail)", ok: false) }
+        guard let to = await choose(up) else {
+            extensionContext?.cancelRequest(withError: CocoaError(.userCancelled))
+            return
         }
         let providers = (extensionContext?.inputItems as? [NSExtensionItem])?.flatMap { $0.attachments ?? [] } ?? []
         guard !providers.isEmpty else { return finish("Nichts zu senden.", ok: false) }
@@ -59,17 +72,44 @@ final class ShareViewController: UIViewController {
             label.text = providers.count > 1 ? "Sende \(i + 1) von \(providers.count) …" : "Sende …"
             bar.progress = 0
             do {
-                try await send(p, base: base)
+                for t in to { try await send(p, base: t.base) }
                 sent += 1
             } catch {
                 lastError = error.localizedDescription
             }
         }
         if sent == providers.count {
-            finish(sent == 1 ? "An den PC gesendet" : "\(sent) an den PC gesendet", ok: true)
+            let who = to.count == 1 ? to[0].name : "\(to.count) PCs"
+            finish(sent == 1 ? "An \(who) gesendet" : "\(sent) an \(who) gesendet", ok: true)
         } else {
             finish("\(sent) von \(providers.count) gesendet.\n\(lastError)", ok: false)
         }
+    }
+
+    /// Mehrere PCs verbunden: ein Knopf je PC, dazu „An beide“ bzw. „An alle“
+    private func choose(_ up: [(name: String, base: String)]) async -> [(name: String, base: String)]? {
+        if up.count == 1 { return up }
+        label.text = "Wohin damit?"
+        spinner.isHidden = true
+        let picked: [(name: String, base: String)]? = await withCheckedContinuation { c in
+            // nur der erste Tipp zaehlt: danach sind die Knoepfe weg
+            let answer: ([(name: String, base: String)]?) -> Void = { [buttons] to in
+                guard !buttons.isHidden else { return }
+                buttons.isHidden = true
+                c.resume(returning: to)
+            }
+            let options: [(String, [(name: String, base: String)])] = up.map { ($0.name, [$0]) } + [(up.count == 2 ? "An beide" : "An alle", up)]
+            for (title, to) in options {
+                var look = UIButton.Configuration.gray()
+                look.title = title
+                buttons.addArrangedSubview(UIButton(configuration: look, primaryAction: UIAction { _ in answer(to) }))
+            }
+            var plain = UIButton.Configuration.plain()
+            plain.title = "Abbrechen"
+            buttons.addArrangedSubview(UIButton(configuration: plain, primaryAction: UIAction { _ in answer(nil) }))
+        }
+        spinner.isHidden = false
+        return picked
     }
 
     private func send(_ p: NSItemProvider, base: String) async throws {

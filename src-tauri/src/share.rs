@@ -885,6 +885,11 @@ fn handle(app: AppHandle, mut req: Request) {
         let _ = req.respond(r);
         return;
     }
+    if path.starts_with("/pair/") {
+        let r = crate::koppeln::handle(&app, &mut req, &path, &q, ip);
+        let _ = req.respond(r);
+        return;
+    }
     let (fp, port) = {
         let st = STATE.lock().unwrap();
         (st.fp.clone(), st.port)
@@ -1126,6 +1131,11 @@ fn status(app: &AppHandle) -> Value {
 /// Adresse dieses PCs im lokalen Netz (unabhaengig davon, ob der Austausch-Server laeuft)
 pub(crate) fn lan_ip() -> String {
     local_ip().map(|i| i.to_string()).unwrap_or_default()
+}
+
+/// eigene Kennung (fingerprint), bekannt, sobald der Server laeuft
+pub(crate) fn own_fp() -> String {
+    STATE.lock().unwrap().fp.clone()
 }
 
 /// Adresse im WLAN, Port, laeuft der Server

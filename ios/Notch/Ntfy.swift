@@ -43,11 +43,15 @@ extension NotchModel {
         }
     }
 
+    /// Themen aller gekoppelten PCs
+    var topics: [String] { pcs.compactMap(\.link.ntfy).filter(Self.validTopic) }
+
     func startNtfy() {
         ntfyTask?.cancel()
         ntfyTask = nil
         ntfyConnected = false
-        guard ntfyOn, let topic = link?.ntfy else { return }
+        let topic = topics.joined(separator: ",")   // ntfy liest mehrere Themen in einem Abo
+        guard ntfyOn, !topic.isEmpty else { return }
         if ntfySince.isEmpty { ntfySince = String(Int(Date().timeIntervalSince1970)) }
         ntfyTask = Task { await ntfyLoop(topic) }
     }
@@ -105,7 +109,8 @@ struct NotifySection: View {
         Section {
             Toggle("Mitteilungen vom PC", isOn: Binding(get: { n.ntfyOn }, set: { n.ntfyOn = $0 }))
             if n.ntfyOn {
-                if let t = n.link?.ntfy {
+                if !n.topics.isEmpty {
+                    let t = n.topics.joined(separator: ", ")
                     HStack {
                         Circle().fill(n.ntfyConnected ? Color.green : Color.orange).frame(width: 8, height: 8)
                         Text((n.ntfyConnected ? "Hört auf " : "Verbinde mit ") + t)
@@ -151,7 +156,9 @@ enum NtfyBackground {
 
     private static func check() async -> Bool {
         let d = UserDefaults.standard
-        guard d.object(forKey: "ntfy.on") as? Bool ?? true, let topic = PairingStore.load()?.ntfy, NotchModel.validTopic(topic) else { return true }
+        guard d.object(forKey: "ntfy.on") as? Bool ?? true else { return true }
+        let topic = PairingStore.load().compactMap(\.ntfy).filter(NotchModel.validTopic).joined(separator: ",")
+        guard !topic.isEmpty else { return true }
         var since = d.string(forKey: "ntfy.since") ?? ""
         if since.isEmpty { since = String(Int(Date().timeIntervalSince1970) - 3600) }
         guard let url = URL(string: "https://ntfy.sh/\(topic)/json?poll=1&since=\(enc(since))"),

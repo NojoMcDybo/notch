@@ -63,7 +63,10 @@ targets:
         NSAppTransportSecurity:
           NSAllowsArbitraryLoads: true
           NSAllowsLocalNetworking: true
-        NSLocalNetworkUsageDescription: Notch spricht im WLAN mit deinem PC (Dateien, Zwischenablage, Kamerabild).
+        NSLocalNetworkUsageDescription: Notch findet deinen PC im WLAN und spricht mit ihm (Dateien, Zwischenablage, Kamerabild).
+        # Suche nach PCs mit Notch (Finder.swift, koppeln.rs)
+        NSBonjourServices:
+          - _notch._tcp
         NSCameraUsageDescription: Für den QR-Code der Notch, wenn das iPhone als Webcam für den PC dient, und im Standby zum Aufwachen, wenn du hinschaust (nur auf dem iPhone ausgewertet).
         NSCalendarsUsageDescription: Der Standby zeigt deine nächsten Termine.
         NSCalendarsFullAccessUsageDescription: Der Standby zeigt deine nächsten Termine.

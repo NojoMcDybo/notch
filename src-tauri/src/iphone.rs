@@ -189,7 +189,7 @@ fn new_token(app: &AppHandle) -> String {
 }
 
 /// Vergleich ohne frueh abzubrechen (Laufzeit verraet nichts ueber den Schluessel)
-fn same(a: &str, b: &str) -> bool {
+pub(crate) fn same(a: &str, b: &str) -> bool {
     a.len() == b.len() && a.bytes().zip(b.bytes()).fold(0u8, |acc, (x, y)| acc | (x ^ y)) == 0
 }
 
@@ -562,6 +562,23 @@ fn render_page(base: &str, host_base: &str, name: &str, ntfy: &str, cam: &str) -
         .replace("{{CAMURL}}", &share::html_escape(cam))
 }
 
+/// Adressen fuers iPhone: per IP und per Rechnername (<PC>.local, Bonjour; leer, wenn der Name nicht taugt). Der Name
+/// uebersteht eine neue IP, klappt aber nicht in jedem Netz: Seite und App probieren ihn aus und nehmen sonst die IP.
+fn bases(tok: &str) -> (String, String) {
+    let (ip, port, _) = share::addr();
+    let host = share::computer_name().filter(|n| n.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-'));
+    (format!("http://{ip}:{port}/k/{tok}"), host.map(|h| format!("http://{h}.local:{port}/k/{tok}")).unwrap_or_default())
+}
+
+/// Am PC angenommen (koppeln.rs): alles, was sonst auf der Einrichtungsseite steht
+pub(crate) fn link_info(app: &AppHandle, laptop: bool) -> Value {
+    ntfy_default(app);
+    let tok = token(app);
+    let (ip, host) = bases(&tok);
+    let list: Vec<String> = [host, ip].into_iter().filter(|b| !b.is_empty()).collect();
+    json!({ "stand": "ja", "token": tok, "bases": list, "pc": share::alias(), "id": crate::koppeln::pc_id(), "ntfy": ntfy_topic(app), "laptop": laptop })
+}
+
 /// Alles unter /k/ (aus share.rs weitergereicht)
 pub fn handle(app: &AppHandle, req: &mut Request, path: &str, q: &str, ip: IpAddr) -> Response<Box<dyn Read + Send>> {
     let method = req.method().to_string();
@@ -588,12 +605,8 @@ fn handle_inner(app: &AppHandle, req: &mut Request, path: &str, q: &str, ip: IpA
         (Method::Get, "") => {
             seen(app, ip, q); // QR-Code mit dem iPhone gescannt = gekoppelt
             ntfy_default(app);
-            let (ip_pc, port, _) = share::addr();
-            // Rechnername (<PC>.local, Bonjour) uebersteht eine neue IP, klappt aber nicht in jedem Netz: die Seite
-            // probiert ihn auf dem iPhone aus und nimmt sonst die IP (iphone-page.html)
-            let host = share::computer_name().filter(|n| n.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-'));
-            let host_base = host.map(|h| format!("http://{h}.local:{port}/k/{tok}")).unwrap_or_default();
-            let page = render_page(&format!("http://{ip_pc}:{port}/k/{tok}"), &host_base, &share::alias(), &ntfy_topic(app).unwrap_or_default(), &crate::cam::url(app));
+            let (base, host_base) = bases(tok);
+            let page = render_page(&base, &host_base, &share::alias(), &ntfy_topic(app).unwrap_or_default(), &crate::cam::url(app));
             Response::from_string(page)
                 .with_header(header("Content-Type", "text/html; charset=utf-8"))
                 .with_header(header("Cache-Control", "no-store"))
@@ -604,7 +617,7 @@ fn handle_inner(app: &AppHandle, req: &mut Request, path: &str, q: &str, ip: IpA
             .with_header(header("Content-Disposition", "attachment; filename=\"Notch.shortcut\"")),
         (Method::Get | Method::Post, "hallo") => {
             seen(app, ip, q);
-            json_resp(json!({ "ok": true, "pc": share::alias() }))
+            json_resp(json!({ "ok": true, "pc": share::alias(), "id": crate::koppeln::pc_id() }))
         }
         (Method::Get, "abholen") => {
             seen(app, ip, q);
@@ -874,6 +887,7 @@ fn offer_text(app: &AppHandle, text: String) {
 pub fn action(app: &AppHandle, id: &str, action: &str) {
     match (id, action) {
         (CALL_ID, _) => crate::ancs::call_action(app, action),
+        (crate::koppeln::ASK_ID, _) => crate::koppeln::answer(app, action == "yes"),
         (CARD_ID, "screen") => {
             if let Err(e) = crate::iphone_screen::open(app) {
                 let mut a = share::act(crate::iphone_screen::ACT_ID, "iPhone-Bildschirm".into(), e);

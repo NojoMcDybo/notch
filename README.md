@@ -361,6 +361,8 @@ Echtes AirDrop geht unter Windows nicht – Apple funkt dafür über ein eigenes
    - Schnittstelle: `POST /k/<schlüssel>/senden?name=<datei>`, `POST /k/<schlüssel>/clip`, `GET /k/<schlüssel>/hallo`, `GET /k/<schlüssel>/abholen`, `GET /k/<schlüssel>/datei/<id>`, jeweils optional `akku` (0..1 oder 0..100) und `geraet`. Text oder Datei entscheidet die Notch (klein, UTF-8, kein Bild/PDF und ohne Dateiendung = Text).
    - Fester Schlüssel (128 Bit, `iphone-token.txt` im App-Ordner), **Entkoppeln** macht ihn ungültig. Prüfen: `cargo test --lib iphone`; ARP von Hand: `ARP_IP=<adresse> cargo test --lib arp_probe -- --ignored --nocapture`.
 
+**Koppeln ohne QR-Code** (Notch-App auf dem iPhone, `src-tauri/src/koppeln.rs`, `ios/Notch/Finder.swift`): Der PC meldet sich im WLAN per Bonjour (`_notch._tcp`) mit Name und Adresse, abschaltbar unter Einstellungen › iPhone › Sichtbar. Die App zeigt gefundene PCs als Kreise; antippen, dieselben vier Ziffern auf beiden Geräten prüfen, am PC annehmen. Ein iPhone kann mit mehreren PCs gleichzeitig verbunden sein und fragt beim Senden, wohin. Sperrt das Netz die Gerätesuche (Uni, Gäste-WLAN), hilft der QR-Code.
+
 Sicherheit: Fremde Geräte werden jedes Mal gefragt (60 s, sonst abgelehnt); Uploads nur mit dem Einmal-Schlüssel aus der Zusage und von derselben Adresse; Dateinamen werden bereinigt (kein Pfad, keine reservierten Namen), nichts wird überschrieben; höchstens angekündigte Größe. Die Browser-Seite braucht den zufälligen Schlüssel aus dem QR-Code (30 Min gültig). Übertragen wird unverschlüsselt (HTTP) wie LocalSend mit ausgeschalteter Verschlüsselung – gedacht fürs Heim-WLAN, nicht für öffentliche Netze.
 
 ## Musik-Reaktion

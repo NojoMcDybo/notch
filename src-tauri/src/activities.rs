@@ -454,6 +454,9 @@ pub fn dismiss_activity(app: AppHandle, id: String) {
     if id == crate::share::ASK_ID {
         crate::share::action(&app, &id, "decline");
     }
+    if id == crate::koppeln::ASK_ID {
+        crate::koppeln::answer(&app, false);
+    }
     remove(&app, &id);
     push_event(&id, "dismiss");
 }

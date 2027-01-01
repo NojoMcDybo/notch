@@ -208,6 +208,9 @@ export class AirPodsCard {
     this.io.changed();
   }
 
+  /** daneben geklickt: zu, ausser sie verbindet gerade (das Ergebnis soll man sehen) */
+  dismiss() { if (this.phase !== "busy") this.close(); }
+
   private hide() {
     if (!this.on || !this.card.classList.contains("out")) return;
     this.origin?.leave(this.at);

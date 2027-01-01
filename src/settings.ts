@@ -537,7 +537,7 @@ function iphone(): Kid[] {
   const box = (text: string) => el("div", "lock blue", text);
   const left = camShown && camCode
     ? T(5, 4, [qr(camCode, "phone", "#5e5ce6", "QR-Code für die Kameraseite"), el("span", "tx", el("b", "", "Webcam"), el("small", "", "„Nicht privat“ › Details › Trotzdem besuchen"))], { cls: "code", key: "pair", hint: "Öffnet die Kameraseite in Safari, dann „Kamera starten“" })
-    : T(5, 4, [pairCode ? qr(pairCode, "phone", "#0a84ff", "QR-Code zum Koppeln") : box(on ? "…" : "aus"), el("span", "tx", el("b", "", "Koppeln"), el("small", "", "mein iPhone, dauerhaft"))], { cls: `code ${d}`, key: "pair", hint: "Mit der Kamera scannen, danach bleibt es verbunden" });
+    : T(5, 4, [pairCode ? qr(pairCode, "phone", "#0a84ff", "QR-Code zum Koppeln") : box(on ? "…" : "aus"), el("span", "tx", el("b", "", "Koppeln"), el("small", "", "mein iPhone, dauerhaft"))], { cls: `code ${d}`, key: "pair", hint: "Die Notch-App findet den PC von selbst. Der Code hilft in Netzen, die das nicht zulassen, und beim Kurzbefehl" });
   const middle = camOn ? T(2, 4, [ico(camShown ? "phone" : "qr"), el("small", "", camShown ? "Koppeln" : "Webcam")], { cls: "fs", key: "camcode", hint: camShown ? "Zurück zum Koppeln" : "Code für die Kameraseite", click: async () => {
     if (!camShown) try { camCode = await invoke<Code>("cam_setup"); } catch (e) { say(String(e), true); return; }
     camShown = !camShown;
@@ -564,15 +564,18 @@ function iphone(): Kid[] {
   const last = MAC
     ? [T(3, 1, [el("b", "tx", "Finder")], { hint: "Rechtsklick › Dienste › Fürs iPhone bereitlegen" })]
     : [TG(3, "Senden an", "share", !!ph?.sendto, (v) => run("iphone_sendto", { on: v }), { h: 1, off: !ph, hint: need || "Rechtsklick auf eine Datei › Senden an › iPhone" })];
+  // „Vertraut“ nur, wenn es jemanden gibt; dann ruecken Name und Ordner zusammen
+  const slim = s.share.trusted.length ? 2 : 3;
   const folder = s.share.folder || share?.folder || "Downloads\\Notch";
   const row = edit === "pmd3"
     ? [editable(12, "pmd3", [], s.share.pmd3, screen?.tool ?? "Pfad zu pymobiledevice3.exe, leer = selbst suchen", (v) => { s.share.pmd3 = v; }, "Programm für den iPhone-Bildschirm am PC")]
     : edit === "folder"
       ? [editable(12, "folder", [], s.share.folder, "Ordner, leer = Downloads\\Notch", (v) => { s.share.folder = v; }, "Hier landet, was vom iPhone kommt")]
       : [
-        editable(3, "name", [el("b", "tx", s.share.name || share?.alias || "Notch")], s.share.name, "Notch · PC-Name", (v) => { s.share.name = v; }, "Name, unter dem Handys den PC sehen"),
-        tappable(T(4, 1, [mini("folder", "Ordner öffnen", () => run("open", { target: folder })), el("b", "tx", folder.split(/[\\/]/).slice(-2).join("\\"))], { tag: "div", key: "folder", hint: "Ordner für Empfangenes", click: () => { edit = "folder"; draw(); focusField("folder"); } })),
-        T(2, 1, [el("b", "tx", "Vertraut"), el("small", "r", String(s.share.trusted.length))], { off: !s.share.trusted.length, hint: "Geräte, die ohne Nachfrage senden dürfen", click: () => { trust = true; draw(); } }),
+        editable(slim, "name", [el("b", "tx", s.share.name || share?.alias || "Notch")], s.share.name, "Notch · PC-Name", (v) => { s.share.name = v; }, "Name, unter dem Handys den PC sehen"),
+        tappable(T(slim, 1, [mini("folder", "Ordner öffnen", () => run("open", { target: folder })), el("b", "tx", folder.split(/[\\/]/).slice(-2).join("\\"))], { tag: "div", key: "folder", hint: "Ordner für Empfangenes", click: () => { edit = "folder"; draw(); focusField("folder"); } })),
+        TG(3, "Sichtbar", "phone", s.share.visible, (v) => { s.share.visible = v; commit(); }, { h: 1, off: !on, hint: "Die Notch-App auf dem iPhone findet diesen PC im WLAN. Auch andere im selben Netz sehen dann seinen Namen." }),
+        !!s.share.trusted.length && T(2, 1, [el("b", "tx", "Vertraut"), el("small", "r", String(s.share.trusted.length))], { hint: "Geräte, die ohne Nachfrage senden dürfen", click: () => { trust = true; draw(); } }),
         ...last,
       ];
   return [head, left, middle, right, ...tiles.map((t) => t(12 / tiles.length)), ...row];

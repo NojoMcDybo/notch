@@ -69,6 +69,8 @@ export type VoiceSettings = {
 export type ShareSettings = {
   /** aus, bis man es einschaltet: dann lauscht die Notch im lokalen Netz (Port 53317) */
   on: boolean;
+  /** die Notch-App auf dem iPhone findet den PC im WLAN von selbst (koppeln.rs) */
+  visible: boolean;
   /** Name, unter dem die Notch in LocalSend erscheint (leer = „Notch · PC-Name“) */
   name: string;
   /** Zielordner (leer = Downloads\Notch) */
@@ -137,7 +139,7 @@ export const DEFAULTS: CompactSettings = {
   audio: { devices: [] },
   cleanup: { items: [], auto: false, last: { at: 0, items: [] } },
   sport: { on: true, leagues: ["bl1", "dfbteam"], teams: [], scope: "all", expand: "goals", center: true, pitch: true, fullscreen: true },
-  share: { on: false, name: "", folder: "", trusted: [], pmd3: "" },
+  share: { on: false, visible: true, name: "", folder: "", trusted: [], pmd3: "" },
   voice: { engine: "openai", openaiModel: "mini", claudeModel: "haiku", wake: false },
   shortcuts: { voiceKey: "", pad: { voice: ["dpad-left", "r3"], compact: ["dpad-left", "rb"], expanded: ["dpad-left", "rt"] } },
 };
@@ -227,6 +229,7 @@ export function normalize(raw: unknown): CompactSettings {
     },
     share: {
       on: bool(sh.on, DEFAULTS.share.on),
+      visible: bool(sh.visible, DEFAULTS.share.visible),
       name: typeof sh.name === "string" ? sh.name.slice(0, 40) : "",
       folder: typeof sh.folder === "string" ? sh.folder.slice(0, 260) : "",
       trusted: (Array.isArray(sh.trusted) ? sh.trusted : []).map(obj)

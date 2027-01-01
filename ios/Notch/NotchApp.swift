@@ -43,18 +43,33 @@ struct ContentView: View {
     @State private var webcam = false
     @AppStorage("standby.auto") private var autoStandby = true
     @State private var docked = false
+    /// Suche nach (weiteren) PCs offen
+    @State private var finding = false
 
     var body: some View {
-        NavigationStack {
-            List {
-                if n.link == nil { pairSection } else { connectedSections }
+        ZStack {
+            menu
+            if finding || n.pcs.isEmpty {
+                FindView(scan: { scanning = true }, close: { finding = false })
+                    // bleibt stehen, bis der Haken zu sehen war, auch wenn der erste PC schon da ist
+                    .onAppear { finding = true }
+                    .transition(.opacity).zIndex(1)
             }
+            if let a = n.ask { TargetView(ask: a).transition(.opacity).zIndex(2) }
+        }
+        .animation(.easeOut(duration: 0.22), value: finding)
+        .animation(.easeOut(duration: 0.18), value: n.ask == nil)
+    }
+
+    private var menu: some View {
+        NavigationStack {
+            List { connectedSections }
             .navigationTitle("Notch")
             .sheet(isPresented: $scanning) {
                 ZStack(alignment: .topTrailing) {
                     QRScanner { code in
                         scanning = false
-                        Task { await n.pair(code) }
+                        Task { if await n.pair(code) { finding = false } }
                     }
                     .ignoresSafeArea()
                     Button("Abbrechen") { scanning = false }
@@ -92,30 +107,14 @@ struct ContentView: View {
         // flach liegend zaehlt nicht als Wechsel; nur beim Uebergang oeffnen, damit Beenden per langem Druck haelt
         guard d.orientation.isLandscape || d.orientation.isPortrait || !charging else { return }
         let now = charging && d.orientation.isLandscape
-        if now, !docked, autoStandby, n.link != nil, !webcam { standby = true }
+        if now, !docked, autoStandby, !n.pcs.isEmpty, !finding, !webcam { standby = true }
         docked = now
-    }
-
-    // MARK: Noch nicht gekoppelt
-
-    @ViewBuilder private var pairSection: some View {
-        Section {
-            Button { scanning = true } label: { Label("QR-Code scannen", systemImage: "qrcode.viewfinder") }
-            Button {
-                if let s = UIPasteboard.general.string { Task { await n.pair(s) } }
-            } label: { Label("Adresse aus Zwischenablage", systemImage: "doc.on.clipboard") }
-        } header: {
-            Text("Mit dem PC koppeln")
-        } footer: {
-            Text("Am PC: Notch › Einstellungen › iPhone › Kurzbefehl. Den QR-Code scannen oder die Adresse kopieren. PC und iPhone im selben WLAN.")
-        }
-        historySection
     }
 
     // MARK: Gekoppelt
 
     @ViewBuilder private var connectedSections: some View {
-        Section { statusTile }
+        Section { pcTiles }
             .listRowInsets(EdgeInsets()).listRowBackground(Color.clear)
 
         Section {
@@ -125,7 +124,7 @@ struct ContentView: View {
                     .disabled(n.working != nil)
                 Button { standby = true } label: { MenuTile(icon: "clock.fill", title: "Standby", tint: .orange) }
                 NavigationLink { HealthView() } label: { MenuTile(icon: "heart.fill", title: "Health", tint: .pink) }
-                Button { webcam = true } label: { MenuTile(icon: "video.fill", title: "Webcam", tint: .purple) }
+                Button { Task { if await n.chooseCam() { webcam = true } } } label: { MenuTile(icon: "video.fill", title: "Webcam", tint: .purple) }
                 NavigationLink { LolView() } label: { MenuTile(icon: "gamecontroller.fill", title: "League", tint: Hex.gold) }
             }
             .buttonStyle(.plain)
@@ -141,31 +140,48 @@ struct ContentView: View {
         }
     }
 
-    private var statusTile: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            HStack(spacing: 12) {
-                Image(systemName: n.viaCable ? "cable.connector" : "wifi")
-                    .font(.title2).foregroundStyle(n.online ? Color.green : Color.orange)
-                    .frame(width: 44, height: 44)
-                    .background((n.online ? Color.green : Color.orange).opacity(0.15), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(n.link?.pc ?? "PC").font(.headline)
-                    Text(statusLine).font(.caption).foregroundStyle(.secondary)
+    /// Je verbundenem PC eine Kachel (antippen prueft), dazu „+ PC“
+    private var pcTiles: some View {
+        VStack(spacing: 12) {
+            LazyVGrid(columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)], spacing: 12) {
+                ForEach(n.pcs) { p in
+                    Button { Task { await n.check(p.id) } } label: { tile(p) }
+                        .disabled(n.working != nil)
+                        .contextMenu { Button("Trennen", role: .destructive) { n.unpair(p.id) } }
                 }
-                Spacer()
-                if let w = n.working {
-                    HStack(spacing: 6) {
-                        if n.progress == nil { ProgressView() }
-                        Text(workLine(w)).font(.caption).foregroundStyle(.secondary)
-                    }
-                } else {
-                    Button("Prüfen") { Task { await n.check() } }.buttonStyle(.bordered).controlSize(.small)
+                Button { finding = true } label: {
+                    Label("PC", systemImage: "plus").font(.headline).foregroundStyle(.secondary)
+                        .frame(maxWidth: .infinity, minHeight: 68)
+                        .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(Color.secondary.opacity(0.4), style: StrokeStyle(lineWidth: 1.5, dash: [5, 5])))
+                        .contentShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+                }
+                .accessibilityLabel("Weiteren PC verbinden")
+            }
+            .buttonStyle(.plain)
+            if let w = n.working {
+                HStack(spacing: 10) {
+                    if let p = n.progress { ProgressView(value: p) } else { ProgressView() }
+                    Text(workLine(w)).font(.caption).foregroundStyle(.secondary).fixedSize()
                 }
             }
-            if let p = n.progress, n.working != nil { ProgressView(value: p) }
         }
-        .padding(14)
+    }
+
+    private func tile(_ p: PC) -> some View {
+        HStack(spacing: 10) {
+            Image(systemName: p.viaCable ? "cable.connector" : p.link.laptop == true ? "laptopcomputer" : "desktopcomputer")
+                .font(.title3).frame(width: 28)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(p.name).font(.headline).lineLimit(1)
+                Text(p.online ? (p.viaCable ? "Per Kabel" : "Verbunden") : "Nicht erreichbar")
+                    .font(.caption).foregroundStyle(p.online ? Color.green : Color.orange).lineLimit(1)
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(.horizontal, 14)
+        .frame(maxWidth: .infinity, minHeight: 68)
         .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+        .contentShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
     }
 
     private func workLine(_ w: String) -> String {
@@ -173,21 +189,11 @@ struct ContentView: View {
         return w + " \(Int(p * 100)) %"
     }
 
-    private var statusLine: String {
-        var s = n.online ? (n.viaCable ? "Verbunden per Kabel" : "Verbunden im WLAN") : "Nicht erreichbar"
-        if let t = n.lastCheck { s += " · geprüft " + t.formatted(date: .omitted, time: .standard) }
-        return s
-    }
-
     private var versionLine: String {
         let v = Bundle.main.infoDictionary
         let short = v?["CFBundleShortVersionString"] as? String ?? "?"
         let build = v?["CFBundleVersion"] as? String ?? "?"
         return "Version \(short) (Build \(build))"
-    }
-
-    @ViewBuilder private var historySection: some View {
-        if !n.history.isEmpty { HistoryList() }
     }
 }
 
@@ -218,7 +224,7 @@ struct DeviceSection: View {
         .onAppear { dockAwake() }
         .onChange(of: role) { _ in
             dockAwake()
-            Task { await n.resolve() }   // dem PC die neue Rolle melden
+            Task { await n.resolveAll() }   // den PCs die neue Rolle melden
         }
     }
 
@@ -252,6 +258,7 @@ struct SendView: View {
     @Binding var picks: [PhotosPickerItem]
     @Binding var importing: Bool
     @State private var text = ""
+    @State private var screen = false
 
     var body: some View {
         List {
@@ -266,7 +273,8 @@ struct SendView: View {
                     Button("Senden") {
                         let t = text
                         text = ""
-                        Task { await n.sendText(t, clip: false) }
+                        // abgebrochen oder gescheitert: der Text steht wieder da
+                        Task { if !(await n.sendText(t, clip: false)), text.isEmpty { text = t } }
                     }
                     .buttonStyle(.borderless)
                     .disabled(text.trimmingCharacters(in: .whitespaces).isEmpty)
@@ -274,12 +282,13 @@ struct SendView: View {
             }
             .disabled(n.working != nil)
             Section {
-                NavigationLink { ScreenView() } label: { Label("Bildschirm mit Ton streamen", systemImage: "rectangle.on.rectangle") }
+                Button { Task { if await n.chooseCam() { screen = true } } } label: { Label("Bildschirm mit Ton streamen", systemImage: "rectangle.on.rectangle") }
             } footer: {
                 Text("Was du am PC auf „iPhone“ ablegst, holt die App beim Öffnen von selbst. Fotos und Videos landen in Fotos, anderes in Dateien › Notch.")
             }
         }
         .navigationTitle("Senden")
+        .navigationDestination(isPresented: $screen) { ScreenView() }
     }
 }
 
@@ -337,7 +346,12 @@ struct ThisPhoneView: View {
             }
             Section {
                 Button("Health: alles neu senden", role: .destructive) { HealthSync.shared.reset() }
-                Button("Kopplung lösen", role: .destructive) { n.unpair(); dismiss() }
+                ForEach(n.pcs) { p in
+                    Button("„\(p.name)“ trennen", role: .destructive) {
+                        n.unpair(p.id)
+                        if n.pcs.isEmpty { dismiss() }
+                    }
+                }
             }
         }
         .navigationTitle("Dieses iPhone")

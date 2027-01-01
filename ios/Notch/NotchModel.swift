@@ -30,14 +30,44 @@ struct HistoryItem: Codable, Identifiable {
     var ok = true
     /// Gescheiterter Versand: Pfad der aufgehobenen Datei im Ordner „Outbox“ (`<Ordner>/<Name>`), dann gibt es „Erneut senden“
     var retry: String?
+    /// an welchen PC (Schluessel der Kopplung)
+    var pc: String?
+}
+
+/// Ein gekoppelter PC und ob er gerade antwortet
+struct PC: Identifiable, Equatable {
+    var link: Pairing
+    var base: String?
+    var online = false
+    /// Warum die letzte Suche scheiterte (Fehlercode je Adresse), zur Fehlersuche
+    var detail = ""
+
+    var id: String { link.token }
+    var name: String { link.name }
+    /// Laeuft die Verbindung gerade ueber das Kabel (UsbLink)?
+    var viaCable: Bool { base?.hasPrefix(UsbLink.base) ?? false }
+}
+
+/// Offene Frage „Wohin?“ (TargetView)
+struct TargetAsk {
+    let title: String
+    /// nur einer moeglich (Webcam, Bildschirm)
+    let single: Bool
+    let pcs: [PC]
+    let answer: ([String]?) -> Void
 }
 
 @MainActor
 final class NotchModel: ObservableObject {
     /// eine Instanz, damit auch der Health-Abgleich im Hintergrund (ohne Oberflaeche) senden kann
     static let shared = NotchModel()
-    @Published private(set) var link: Pairing?
-    @Published private(set) var online = false
+    /// gekoppelte PCs, alle gleichzeitig verbunden
+    @Published private(set) var pcs: [PC] = []
+    @Published private(set) var ask: TargetAsk?
+    /// zuletzt benutzter PC: fuer Standby und League, die nur einen brauchen
+    @Published private(set) var active = UserDefaults.standard.string(forKey: "activePC") ?? "" {
+        didSet { UserDefaults.standard.set(active, forKey: "activePC") }
+    }
     /// laufende Arbeit, z. B. „Sende 2 von 3 …“
     @Published private(set) var working: String? { didSet { liveSync() } }
     /// 0…1 der laufenden Datei
@@ -51,10 +81,12 @@ final class NotchModel: ObservableObject {
     @Published private(set) var camURL: URL?
     @Published private(set) var lastCheck: Date?
 
-    private var base: String?
+    /// Webcam und Bildschirm gehen an genau einen PC
+    private var camPC: String?
     private var polling = false
-    /// Warum die letzte Suche scheiterte (Fehlercode je Adresse), zur Fehlersuche
-    private var detail = ""
+    /// PCs, die gerade gesucht bzw. abgefragt werden (nicht doppelt)
+    private var looking: Set<String> = []
+    private var fetching: Set<String> = []
 
     private let outbox: URL = {
         let dir = (try? FileManager.default.url(for: .applicationSupportDirectory, in: .userDomainMask, appropriateFor: nil, create: true)) ?? FileManager.default.temporaryDirectory
@@ -66,8 +98,8 @@ final class NotchModel: ObservableObject {
         Timer.scheduledTimer(withTimeInterval: 4, repeats: true) { [weak self] _ in
             Task { @MainActor in await self?.poll() }
         }
-        link = PairingStore.load()
-        PairingStore.save(link)   // auch in die gemeinsame Gruppe, falls die Erweiterung erst jetzt dazukam
+        pcs = PairingStore.load().map { PC(link: $0) }
+        save()   // auch in die gemeinsame Gruppe, falls die Erweiterung erst jetzt dazukam
         if let d = UserDefaults.standard.data(forKey: "history"), let h = try? JSONDecoder().decode([HistoryItem].self, from: d) {
             history = h
         }
@@ -75,12 +107,44 @@ final class NotchModel: ObservableObject {
 
     // MARK: Kopplung
 
+    private func save() { PairingStore.save(pcs.map(\.link)) }
+
+    /// Der PC fuer alles, was nur einen braucht: der zuletzt benutzte, solange er antwortet
+    var current: PC? {
+        pcs.first { $0.id == active && $0.online } ?? pcs.first(where: \.online) ?? pcs.first { $0.id == active } ?? pcs.first
+    }
+
+    /// Health geht immer an denselben PC (den ersten), sonst laegen die Werte verteilt
+    var healthPC: String? { pcs.first?.id }
+
+    private func name(_ id: String) -> String { pcs.first { $0.id == id }?.name ?? "PC" }
+
+    private func edit(_ id: String, _ change: (inout PC) -> Void) {
+        guard let i = pcs.firstIndex(where: { $0.id == id }) else { return }
+        var p = pcs[i]
+        change(&p)
+        if p != pcs[i] { pcs[i] = p }
+    }
+
+    /// Neuer PC; die anderen bleiben verbunden. Derselbe PC noch einmal (neuer Schluessel) ersetzt den alten Eintrag.
+    @discardableResult
+    func add(_ p: Pairing) async -> Bool {
+        if let i = pcs.firstIndex(where: { $0.id == p.token || (p.pcID != nil && $0.link.pcID == p.pcID) }) { pcs[i] = PC(link: p) } else { pcs.append(PC(link: p)) }
+        active = p.token
+        save()
+        startNtfy()
+        let ok = await resolve(p.token)
+        note(ok ? "Gekoppelt mit \(name(p.token))" : "Gekoppelt, aber der PC antwortet nicht: \(pcs.first { $0.id == p.token }?.detail ?? "")", ok: ok)
+        return ok
+    }
+
     /// QR-Inhalt oder eingefuegte Adresse: `http://<ip>:53317/k/<schluessel>/`
-    func pair(_ raw: String) async {
+    @discardableResult
+    func pair(_ raw: String) async -> Bool {
         guard let addr = firstGroup(#"(https?://[^\s"'<>]+?/k/[0-9A-Za-z]+)"#, in: raw),
               let token = addr.components(separatedBy: "/k/").last else {
             note(NotchError.badAddress.localizedDescription, ok: false)
-            return
+            return false
         }
         working = "Verbinde …"
         defer { working = nil }
@@ -91,73 +155,109 @@ final class NotchModel: ObservableObject {
             bases.insert(host, at: 0)
         }
         let topic = (try? await NotchNet.text(from: NotchNet.endpoint(addr, ""), timeout: 6)).flatMap(Self.topic)
-        link = Pairing(token: token, bases: bases, pc: "PC", ntfy: topic)
-        base = nil
-        PairingStore.save(link)
-        startNtfy()
-        if await resolve() {
-            note("Gekoppelt mit \(link?.pc ?? "PC")")
-        } else {
-            note("Gekoppelt, aber der PC antwortet nicht: \(detail)", ok: false)
-        }
+        return await add(Pairing(token: token, bases: bases, pc: "PC", ntfy: topic))
     }
 
-    func unpair() {
-        stopNtfy()
-        link = nil
-        base = nil
-        online = false
-        camURL = nil
-        PairingStore.save(nil)
+    func unpair(_ id: String) {
+        pcs.removeAll { $0.id == id }
+        if camPC == id || pcs.isEmpty {
+            camPC = nil
+            camURL = nil
+            PairingStore.saveCam(nil)
+        }
+        save()
+        startNtfy()
+    }
+
+    // MARK: Wohin?
+
+    /// Ein PC verbunden: der. Mehrere: fragen. `nil` = abgebrochen
+    func targets(_ title: String, single: Bool = false) async -> [String]? {
+        let up = pcs.filter(\.online)
+        guard up.count > 1 else { return (up.first ?? current).map { [$0.id] } }
+        reply(nil)
+        let to: [String]? = await withCheckedContinuation { c in
+            ask = TargetAsk(title: title, single: single, pcs: up) { c.resume(returning: $0) }
+        }
+        if let to, to.count == 1 { active = to[0] }
+        return to
+    }
+
+    func reply(_ ids: [String]?) {
+        let a = ask
+        ask = nil
+        a?.answer(ids)
+    }
+
+    /// Vor Webcam und Bildschirm: an welchen PC? `false` = abgebrochen
+    func chooseCam() async -> Bool {
+        guard let to = await targets("An welchen PC?", single: true)?.first else { return false }
+        if to != camPC { camURL = nil }
+        camPC = to   // die Ansicht holt die Adresse gleich selbst (refreshCam)
+        return true
     }
 
     // MARK: Verbindung
 
-    /// Laeuft die Verbindung gerade ueber das Kabel (UsbLink)?
-    var viaCable: Bool { base?.hasPrefix(UsbLink.base) ?? false }
-
     /// Erste erreichbare Adresse merken; meldet dem PC nebenbei „iPhone da“ mit Akkustand.
     /// Steckt das Kabel, zuerst dieses, sonst die zuletzt gemerkte und dann das WLAN.
+    /// Am Kabel haengt hoechstens ein PC: ist er gefunden, fragen die anderen dort nicht mehr nach.
     @discardableResult
-    func resolve() async -> Bool {
-        guard let l = link else { return false }
-        let cable = UsbLink.shared.linked ? "\(UsbLink.base)/k/\(l.token)" : nil
-        let r = await NotchNet.resolve(l, preferred: cable ?? (viaCable ? nil : base))
-        detail = r.detail
-        guard let b = r.base else {
-            base = nil
-            online = false
-            return false
+    func resolve(_ id: String) async -> Bool {
+        guard let p = pcs.first(where: { $0.id == id }) else { return false }
+        let taken = pcs.contains { $0.viaCable && $0.id != id }
+        let cable = UsbLink.shared.linked && !taken ? "\(UsbLink.base)/k/\(id)" : nil
+        let r = await NotchNet.resolve(p.link, preferred: cable ?? (p.viaCable ? nil : p.base))
+        edit(id) {
+            $0.detail = r.detail
+            $0.base = r.base
+            $0.online = r.base != nil
+            if r.base != nil {
+                $0.link.pc = r.pc ?? $0.link.pc
+                $0.link.pcID = r.id ?? $0.link.pcID
+            }
         }
-        base = b
-        online = true
-        if let pc = r.pc, pc != l.pc {
-            link?.pc = pc
-            PairingStore.save(link)
-        }
+        guard r.base != nil else { return false }
+        // derselbe PC, frueher mit einem anderen Schluessel gekoppelt
+        if let pc = r.id { pcs.removeAll { $0.id != id && $0.link.pcID == pc } }
+        if pcs.map(\.link) != PairingStore.load() { save() }
         return true
     }
 
+    /// Allen PCs melden (z. B. die neue Rolle)
+    func resolveAll() async {
+        await withTaskGroup(of: Void.self) { g in
+            for id in pcs.map(\.id) { g.addTask { _ = await self.resolve(id) } }
+        }
+    }
+
     /// Wird die gemerkte Adresse ungueltig (neue IP), einmal neu suchen und wiederholen
-    private func perform<T>(_ op: (String) async throws -> T) async throws -> T {
-        if base == nil { await resolve() }
-        guard let b = base else { throw NotchError.offline(detail) }
+    private func perform<T>(_ id: String?, _ op: (String) async throws -> T) async throws -> T {
+        guard let id = id ?? current?.id else { throw NotchError.offline("") }
+        func base() -> String? { pcs.first { $0.id == id }?.base }
+        func offline() -> NotchError { .offline(pcs.first { $0.id == id }?.detail ?? "") }
+        if base() == nil { await resolve(id) }
+        guard let b = base() else { throw offline() }
         do {
             return try await op(b)
         } catch where NotchNet.isUnreachable(error) {
-            base = nil
-            guard await resolve(), let b2 = base else { throw NotchError.offline(detail) }
+            edit(id) { $0.base = nil }
+            guard await resolve(id), let b2 = base() else { throw offline() }
             return try await op(b2)
         }
     }
 
     private func setProgress(_ p: Double) { progress = p }
 
+    /// Name(n) der laufenden Uebertragung fuer die Live-Aktivitaet
+    private var busy = "PC"
+    private func label(_ ids: [String]) -> String { ids.count == 1 ? name(ids[0]) : "\(ids.count) PCs" }
+
     /// Sperrbildschirm-Aktivitaet nachziehen: nur fuer Senden und Holen. Nach dem Ende kurz warten, denn bei
     /// mehreren Dateien wird `working` zwischendurch leer.
     private func liveSync() {
         if let w = working, w.hasPrefix("Sende") || w.hasPrefix("Hole") {
-            LiveManager.shared.setPC(link?.pc ?? "PC")
+            LiveManager.shared.setPC(busy)
             LiveManager.shared.transfer(kind: w.hasPrefix("Sende") ? "send" : "fetch",
                                         title: w.replacingOccurrences(of: " …", with: ""), progress: progress)
         } else if working == nil {
@@ -172,44 +272,55 @@ final class NotchModel: ObservableObject {
     // MARK: iPhone → PC
 
     func send(_ items: [PhotosPickerItem]) async {
+        guard let to = await targets("Wohin damit?") else { return }
         var files: [URL] = []
         for it in items {
             if let f = try? await it.loadTransferable(type: PickedFile.self) { files.append(f.url) }
         }
-        await upload(files, scoped: false)
+        await upload(files, scoped: false, to: to)
         files.forEach { try? FileManager.default.removeItem(at: $0.deletingLastPathComponent()) }
     }
 
-    func send(files: [URL]) async { await upload(files, scoped: true) }
+    func send(files: [URL]) async {
+        guard let to = await targets("Wohin damit?") else { return }
+        await send(files: files, to: to)
+    }
+
+    func send(files: [URL], to: [String]) async { await upload(files, scoped: true, to: to) }
 
     /// Fuer den Versand angelegte Temp-Dateien: nach dem Senden samt Ordner loeschen
-    func sendTemporary(_ files: [URL]) async {
-        await upload(files, scoped: false)
+    func sendTemporary(_ files: [URL], to: [String]) async {
+        await upload(files, scoped: false, to: to)
         files.forEach { try? FileManager.default.removeItem(at: $0.deletingLastPathComponent()) }
     }
 
-    private func upload(_ files: [URL], scoped: Bool) async {
+    private func upload(_ files: [URL], scoped: Bool, to: [String]) async {
         var sent = 0
+        busy = label(to)
         for (i, f) in files.enumerated() {
             working = files.count > 1 ? "Sende \(i + 1) von \(files.count) …" : "Sende …"
             progress = 0
             let ok = scoped && f.startAccessingSecurityScopedResource()
             defer { if ok { f.stopAccessingSecurityScopedResource() } }
             let name = f.lastPathComponent
-            do {
-                try await push(f, name: name)
-                sent += 1
-            } catch {
-                note("\(name): \(error.localizedDescription)", ok: false, retry: keep(f, name: name))
+            var all = true
+            for pc in to {
+                do {
+                    try await push(f, name: name, to: pc)
+                } catch {
+                    all = false
+                    note("\(name), \(self.name(pc)): \(error.localizedDescription)", ok: false, retry: keep(f, name: name), pc: pc)
+                }
             }
+            if all { sent += 1 }
         }
         working = nil
         progress = nil
-        if sent > 0 { note(sent == 1 ? "1 Datei an den PC gesendet" : "\(sent) Dateien an den PC gesendet") }
+        if sent > 0 { note((sent == 1 ? "1 Datei" : "\(sent) Dateien") + " an \(label(to)) gesendet") }
     }
 
-    private func push(_ file: URL, name: String) async throws {
-        try await perform { b in
+    private func push(_ file: URL, name: String, to pc: String?) async throws {
+        try await perform(pc) { b in
             try await NotchNet.upload(file: file, name: name, base: b) { [weak self] p in
                 Task { @MainActor in self?.setProgress(p) }
             }
@@ -243,7 +354,10 @@ final class NotchModel: ObservableObject {
         progress = 0
         defer { working = nil; progress = nil }
         do {
-            try await push(file, name: file.lastPathComponent)
+            // der PC von damals; ist er entkoppelt, der zuletzt benutzte
+            let pc = item.pc.flatMap { id in pcs.contains { $0.id == id } ? id : nil }
+            busy = pc.map { name($0) } ?? current?.name ?? "PC"
+            try await push(file, name: file.lastPathComponent, to: pc)
             try? FileManager.default.removeItem(at: file.deletingLastPathComponent())
             if let j = history.firstIndex(where: { $0.id == item.id }) {
                 history[j].ok = true
@@ -256,49 +370,73 @@ final class NotchModel: ObservableObject {
         }
     }
 
-    /// `clip`: landet in der Zwischenablage des PCs; sonst als Text/Link in der Notch (ein Link wird dort geoeffnet)
-    func sendText(_ s: String, clip: Bool) async {
+    /// `clip`: landet in der Zwischenablage des PCs; sonst als Text/Link in der Notch (ein Link wird dort geoeffnet).
+    /// `false` = nichts gesendet (auch: abgebrochen)
+    @discardableResult
+    func sendText(_ s: String, clip: Bool) async -> Bool {
         let t = s.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !t.isEmpty else { note("Nichts zu senden"); return }
+        guard !t.isEmpty else { note("Nichts zu senden"); return false }
+        guard let to = await targets(clip ? "Zwischenablage an …" : "Wohin damit?") else { return false }
+        busy = label(to)
         working = "Sende …"
         defer { working = nil }
-        do {
-            try await perform { b in try await NotchNet.upload(text: t, clip: clip, base: b) }
-            note(clip ? "Zwischenablage an den PC gesendet" : "Text an den PC gesendet")
-        } catch {
-            note(error.localizedDescription, ok: false)
+        var sent: [String] = []
+        for pc in to {
+            do {
+                try await perform(pc) { b in try await NotchNet.upload(text: t, clip: clip, base: b) }
+                sent.append(pc)
+            } catch {
+                note("\(name(pc)): \(error.localizedDescription)", ok: false)
+            }
         }
+        if !sent.isEmpty { note((clip ? "Zwischenablage" : "Text") + " an \(label(sent)) gesendet") }
+        return !sent.isEmpty
     }
 
     // MARK: PC → iPhone
 
     /// Alles abholen, was am PC bereitliegt. `quiet`: beim Oeffnen der App, ohne Meldung wenn nichts da ist
     func fetch(quiet: Bool = false) async {
+        let up = pcs.filter(\.online)
+        var empty = true
+        for p in up.isEmpty ? pcs : up {
+            if await fetch(from: p.id, quiet: quiet) { empty = false }
+        }
+        if empty, !quiet { note(up.count > 1 ? "An keinem PC liegt etwas bereit" : "Am PC liegt nichts bereit") }
+    }
+
+    /// `true` = etwas geholt oder einen Fehler gemeldet
+    private func fetch(from pc: String, quiet: Bool) async -> Bool {
+        // zweimal zugleich wuerde dieselben Dateien doppelt holen
+        guard fetching.insert(pc).inserted else { return true }
+        defer { fetching.remove(pc) }
+        var told = false
         do {
-            let list = try await perform { b in try await NotchNet.text(from: NotchNet.endpoint(b, "abholen")) }
+            let list = try await perform(pc) { b in try await NotchNet.text(from: NotchNet.endpoint(b, "abholen")) }
             let lines = list.split(whereSeparator: \.isNewline).map(String.init)
-            guard lines.first == "abholen" else {
-                if !quiet { note("Am PC liegt nichts bereit") }
-                return
-            }
+            guard lines.first == "abholen" else { return false }
             var got = 0
+            told = true
+            busy = name(pc)
             for (i, l) in lines.dropFirst().enumerated() {
                 working = lines.count > 2 ? "Hole \(i + 1) von \(lines.count - 1) …" : "Hole …"
                 progress = 0
                 guard let u = URL(string: l) else { continue }
                 do { try await download(u); got += 1 } catch { note(error.localizedDescription, ok: false) }
             }
-            let t = try await perform { b in try await NotchNet.text(from: NotchNet.endpoint(b, "text")) }
+            let t = try await perform(pc) { b in try await NotchNet.text(from: NotchNet.endpoint(b, "text")) }
             if !t.isEmpty {
                 UIPasteboard.general.string = t
-                note("Text vom PC in der Zwischenablage")
+                note("Text von \(name(pc)) in der Zwischenablage")
             }
-            if got > 0 { note(got == 1 ? "1 Datei vom PC geholt" : "\(got) Dateien vom PC geholt") }
+            if got > 0 { note((got == 1 ? "1 Datei" : "\(got) Dateien") + " von \(name(pc)) geholt") }
         } catch {
-            if !quiet { note(error.localizedDescription, ok: false) }
+            if !quiet { note("\(name(pc)): \(error.localizedDescription)", ok: false) }
+            guard told else { return !quiet }
         }
         working = nil
         progress = nil
+        return true
     }
 
     /// Fotos und Videos in die Fotos-App, alles andere nach Dateien › Notch
@@ -353,8 +491,8 @@ final class NotchModel: ObservableObject {
     // MARK: Allgemeine Abfrage (League, Health)
 
     /// Abfrage (GET), Befehl (POST) oder Upload (POST mit `body`) an eine Anbindung des PCs (`lol`, `health`, …)
-    func api(_ path: String, _ q: [String: String] = [:], post: Bool = false, body: Data? = nil) async throws -> Data {
-        try await perform { b in
+    func api(_ path: String, _ q: [String: String] = [:], post: Bool = false, body: Data? = nil, pc: String? = nil) async throws -> Data {
+        try await perform(pc) { b in
             guard let u = NotchNet.endpoint(b, path, q) else { throw NotchError.badAddress }
             var r = URLRequest(url: u)
             r.timeoutInterval = body == nil ? 5 : 60
@@ -368,24 +506,37 @@ final class NotchModel: ObservableObject {
 
     // MARK: Kamera
 
-    /// Die Einrichtungsseite nennt die Kamera-Adresse (Port und Schluessel); leer = am PC aus
+    /// Kamera-Adresse des gewaehlten PCs
     func refreshCam() async {
-        guard let l = link, let b = base ?? l.bases.first else { camURL = nil; return }
+        guard let id = camPC ?? current?.id else { camURL = nil; return }
+        camPC = id
+        await readPage(id)
+    }
+
+    /// Die Einrichtungsseite nennt die Kamera-Adresse (Port und Schluessel; leer = am PC aus) und das ntfy-Thema
+    private func readPage(_ id: String) async {
+        guard let p = pcs.first(where: { $0.id == id }), let b = p.base ?? p.link.bases.first else { return }
         let page = try? await NotchNet.text(from: NotchNet.endpoint(b, ""), timeout: 6)
         let href = page.flatMap { firstGroup(#"id="camrow" href="([^"]*)""#, in: $0) } ?? ""
-        camURL = href.isEmpty ? nil : URL(string: href + "frame")
-        PairingStore.saveCam(href.isEmpty ? nil : URL(string: href))
-        // dieselbe Seite nennt das ntfy-Thema; hat es sich am PC geaendert, neu abonnieren
+        if id == camPC {
+            camURL = href.isEmpty ? nil : URL(string: href + "frame")
+            PairingStore.saveCam(href.isEmpty ? nil : URL(string: href))
+        }
+        // hat sich das Thema am PC geaendert, neu abonnieren
         if let page {
             let t = Self.topic(page)
-            if t != link?.ntfy { link?.ntfy = t; PairingStore.save(link); startNtfy() }
+            if t != p.link.ntfy {
+                edit(id) { $0.link.ntfy = t }
+                save()
+                startNtfy()
+            }
         }
     }
 
     // MARK: Verlauf
 
-    func note(_ s: String, ok: Bool = true, retry: String? = nil) {
-        history.insert(HistoryItem(text: s, ok: ok, retry: retry), at: 0)
+    func note(_ s: String, ok: Bool = true, retry: String? = nil, pc: String? = nil) {
+        history.insert(HistoryItem(text: s, ok: ok, retry: retry, pc: pc), at: 0)
         if history.count > 40 { dropOld() }
         saveHistory()
     }
@@ -407,33 +558,50 @@ final class NotchModel: ObservableObject {
         if let d = try? JSONEncoder().encode(history) { UserDefaults.standard.set(d, forKey: "history") }
     }
 
-    /// Knopf „Prüfen“: Ergebnis im Verlauf zeigen
-    func check() async {
+    /// Kachel eines PCs angetippt: pruefen, Ergebnis im Verlauf; ab jetzt gelten Standby und League fuer ihn
+    func check(_ id: String) async {
+        active = id
         working = "Prüfe …"
-        let ok = await resolve()
+        let ok = await resolve(id)
         working = nil
-        note(ok ? "Verbunden mit \(link?.pc ?? "PC")" : NotchError.offline(detail).localizedDescription, ok: ok)
+        note(ok ? "Verbunden mit \(name(id))" : "\(name(id)): \(NotchError.offline(pcs.first { $0.id == id }?.detail ?? "").localizedDescription)", ok: ok)
     }
 
     /// Im Vordergrund alle paar Sekunden: bereitgelegte Dateien holen, ohne laufende Arbeit zu stoeren
     func poll() async {
-        guard link != nil, working == nil, !polling else { return }
+        guard !pcs.isEmpty, working == nil, !polling else { return }
         polling = true
         defer { polling = false }
-        // Kabel eingesteckt oder abgezogen: Weg neu waehlen
-        if UsbLink.shared.linked != viaCable { base = nil }
-        if base == nil { await resolve() }
-        if online { await fetch(quiet: true) }
+        // Kabel eingesteckt oder abgezogen: Weg neu waehlen (am Kabel haengt hoechstens einer)
+        let linked = UsbLink.shared.linked, cabled = pcs.contains(where: \.viaCable)
+        if linked != cabled { for p in pcs where linked || p.viaCable { edit(p.id) { $0.base = nil } } }
+        // wer nicht antwortet, wird nebenher gesucht und haelt die anderen nicht auf
+        for p in pcs where p.base == nil { look(p.id) }
+        for p in pcs where p.base != nil { _ = await fetch(from: p.id, quiet: true) }
         lastCheck = Date()
+    }
+
+    private func look(_ id: String) {
+        guard looking.insert(id).inserted else { return }
+        Task {
+            if await resolve(id), working == nil { _ = await fetch(from: id, quiet: true) }
+            looking.remove(id)
+        }
     }
 
     /// App wird geoeffnet: Verbindung pruefen (meldet das iPhone dem PC) und Bereitliegendes holen
     func onActive() async {
-        guard link != nil else { return }
-        if await resolve() {
-            await refreshCam()
-            await fetch(quiet: true)
+        guard !pcs.isEmpty else { return }
+        if camPC == nil { camPC = current?.id }
+        await withTaskGroup(of: Void.self) { g in
+            for id in pcs.map(\.id) { g.addTask { await self.wake(id) } }
         }
         startNtfy()   // nach dem Hintergrund ist die offene Verbindung meist tot
+    }
+
+    private func wake(_ id: String) async {
+        guard await resolve(id) else { return }
+        await readPage(id)
+        if working == nil { _ = await fetch(from: id, quiet: true) }
     }
 }

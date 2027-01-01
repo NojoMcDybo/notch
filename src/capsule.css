@@ -65,3 +65,16 @@
 .feld.goal .fe-txt span { opacity: 0; transform: translateY(14px); }
 
 @media (prefers-reduced-motion: reduce) { .feld, .feld * { transition-duration: 0.01s !important; transition-delay: 0s !important; } }
+
+/* Koppeln (koppeln.rs): Haken und Kreuz in der Zeile; angenommen wird die Kapsel zum Kreis des Geraets */
+.feld.rund .fe-kopf { grid-template-columns: 36px minmax(0, 1fr) 36px 36px; gap: 8px; padding-right: 10px; }
+.feld.rund .fe-txt { padding-left: 4px; }
+.feld.rund .fe-txt span { font-variant-numeric: tabular-nums; }
+.fe-rund { width: 36px; height: 36px; padding: 0; border-radius: 50%; display: grid; place-items: center; background: #2c2c30; color: #c7c7cc; cursor: pointer; transition: background 0.15s; }
+.fe-rund:hover { background: #3a3a40; color: #fff; }
+.fe-rund.ja { background: #30d158; color: #fff; }
+.fe-rund.ja:hover { background: #4ade6f; }
+.fe-rund svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+.feld.out.kreis { left: var(--kx); top: var(--ky); width: 72px; height: 72px; border-radius: 36px; transition: left 0.42s var(--settle), top 0.42s var(--settle), width 0.42s var(--settle), height 0.42s var(--settle), border-radius 0.42s var(--settle); }
+.feld.out.kreis .fe-in { opacity: 0; transition: opacity 0.1s; }
+.feld.weg { visibility: hidden !important; transition: none !important; }

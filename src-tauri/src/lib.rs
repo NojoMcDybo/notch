@@ -29,6 +29,7 @@ mod cam_audio;
 #[path = "cam_stub.rs"]
 mod cam;
 mod iphone;
+mod koppeln;
 mod iphone_screen;
 #[cfg(windows)]
 mod vcam;
@@ -971,6 +972,7 @@ pub fn run() {
             thumb::spawn();
             share::spawn(app.handle().clone());
             iphone::spawn(app.handle().clone());
+            koppeln::spawn();
             ancs::spawn(app.handle().clone());
             cam::spawn(app.handle().clone());
             airpods::spawn(app.handle().clone());

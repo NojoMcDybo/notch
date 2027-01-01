@@ -118,6 +118,7 @@ final class QuickModel: ObservableObject {
 
     /// Alles Angetippte senden (Fotos und Videos im Original, Dateien wie sie sind)
     func sendSelected(_ n: NotchModel) async {
+        guard let to = await n.targets("Wohin damit?") else { return }
         let sel = selection
         selection = []
         var exported: [URL] = []
@@ -134,8 +135,8 @@ final class QuickModel: ObservableObject {
                 else { n.note("\(f.name): Datei nicht mehr da", ok: false) }
             }
         }
-        if !exported.isEmpty { await n.sendTemporary(exported) }
-        if !others.isEmpty { await n.send(files: others) }
+        if !exported.isEmpty { await n.sendTemporary(exported, to: to) }
+        if !others.isEmpty { await n.send(files: others, to: to) }
         refresh()
     }
 
@@ -157,11 +158,12 @@ final class QuickModel: ObservableObject {
     func sendClipboard(_ n: NotchModel) async {
         let pb = UIPasteboard.general
         if pb.hasImages, let png = pb.image?.pngData() {
+            guard let to = await n.targets("Zwischenablage an …") else { return }
             let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
             let file = dir.appendingPathComponent("Zwischenablage.png")
             if (try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)) != nil,
                (try? png.write(to: file)) != nil {
-                await n.sendTemporary([file])
+                await n.sendTemporary([file], to: to)
                 return
             }
         }

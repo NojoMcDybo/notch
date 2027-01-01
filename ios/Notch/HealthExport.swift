@@ -264,7 +264,7 @@ struct HealthSource: Identifiable { let id: String; let sources: [String] }
             let (samples, next) = try await fetch(t, anchor, since)
             let recs = samples.compactMap(record)
             if !recs.isEmpty {
-                let resp = try await n.api("health", body: try JSONSerialization.data(withJSONObject: ["records": recs]))
+                let resp = try await n.api("health", body: try JSONSerialization.data(withJSONObject: ["records": recs]), pc: n.healthPC)
                 added += (try? JSONSerialization.jsonObject(with: resp) as? [String: Any])?["added"] as? Int ?? 0
             }
             // Anker erst nach erfolgreichem Senden merken, sonst gingen Werte verloren

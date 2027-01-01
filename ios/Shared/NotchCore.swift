@@ -10,6 +10,22 @@ struct Pairing: Codable, Equatable {
     var pc: String
     /// ntfy-Thema des PCs (leer, wenn dort ausgeschaltet); die App hoert darauf, solange sie laeuft
     var ntfy: String?
+    /// oeffentliche Kennung des PCs (koppeln.rs); fehlt bei aelteren Kopplungen, bis der PC sie beim Melden nennt
+    var pcID: String?
+    var laptop: Bool?
+
+    /// „Notch · Laptop“ → „Laptop“
+    var name: String { pc.hasPrefix("Notch · ") ? String(pc.dropFirst(8)) : pc }
+}
+
+extension Pairing {
+    /// Antwort des PCs, nachdem dort angenommen wurde; es gelten nur die Adressen, unter denen er gefunden wurde
+    init?(reply o: [String: Any], roots: [String]) {
+        guard let t = o["token"] as? String, !t.isEmpty, t.allSatisfy({ $0.isASCII && ($0.isLetter || $0.isNumber) }) else { return nil }
+        let b = (o["bases"] as? [String] ?? []).filter { b in roots.contains { b == "\($0)/k/\(t)" } }
+        guard !b.isEmpty else { return nil }
+        self.init(token: t, bases: b, pc: o["pc"] as? String ?? "PC", ntfy: o["ntfy"] as? String, pcID: o["id"] as? String, laptop: o["laptop"] as? Bool)
+    }
 }
 
 enum NotchError: LocalizedError {
@@ -52,15 +68,15 @@ enum PairingStore {
         return nil
     }
 
-    static func save(_ p: Pairing?) {
-        let file = container?.appendingPathComponent("pairing.json")
-        if let p, let d = try? JSONEncoder().encode(p) {
-            UserDefaults.standard.set(d, forKey: "link")
-            if let file { try? d.write(to: file) }
-        } else {
-            UserDefaults.standard.removeObject(forKey: "link")
-            if let file { try? FileManager.default.removeItem(at: file) }
+    /// Alle gekoppelten PCs, in der Reihenfolge des Koppelns
+    static func save(_ list: [Pairing]) {
+        guard let d = try? JSONEncoder().encode(list) else { return }
+        UserDefaults.standard.set(d, forKey: "links")
+        if let c = container {
+            guard (try? d.write(to: c.appendingPathComponent("pairings.json"), options: .atomic)) != nil else { return }
+            try? FileManager.default.removeItem(at: c.appendingPathComponent("pairing.json"))
         }
+        UserDefaults.standard.removeObject(forKey: "link")
     }
 
     /// Kamera-Adresse des PCs (`https://<ip>:<port>/cam/<schluessel>/`) fuer die Bildschirm-Erweiterung, die selbst nicht suchen kann
@@ -73,10 +89,13 @@ enum PairingStore {
         container.flatMap { try? String(contentsOf: $0.appendingPathComponent("cam.txt"), encoding: .utf8) }.flatMap { URL(string: $0) }
     }
 
-    static func load() -> Pairing? {
-        let d = container.flatMap { try? Data(contentsOf: $0.appendingPathComponent("pairing.json")) }
-            ?? UserDefaults.standard.data(forKey: "link")
-        return d.flatMap { try? JSONDecoder().decode(Pairing.self, from: $0) }
+    static func load() -> [Pairing] {
+        func read<T: Decodable>(_ type: T.Type, _ file: String, _ key: String) -> T? {
+            let d = container.flatMap { try? Data(contentsOf: $0.appendingPathComponent(file)) } ?? UserDefaults.standard.data(forKey: key)
+            return d.flatMap { try? JSONDecoder().decode(type, from: $0) }
+        }
+        // bis 0.2.0 gab es genau einen PC
+        return read([Pairing].self, "pairings.json", "links") ?? read(Pairing.self, "pairing.json", "link").map { [$0] } ?? []
     }
 }
 
@@ -134,7 +153,7 @@ enum NotchNet {
 
     /// Erste erreichbare Adresse (die zuletzt gemerkte zuerst); meldet dem PC nebenbei „iPhone da“.
     /// `detail` nennt je Adresse den Fehlercode, wenn keine antwortet.
-    static func resolve(_ p: Pairing, preferred: String?) async -> (base: String?, pc: String?, detail: String) {
+    static func resolve(_ p: Pairing, preferred: String?) async -> (base: String?, pc: String?, id: String?, detail: String) {
         var detail = ""
         for b in ([preferred].compactMap { $0 } + p.bases) {
             guard let u = endpoint(b, "hallo") else { continue }
@@ -144,14 +163,14 @@ enum NotchNet {
                 let (data, resp) = try await session.data(for: r)
                 let status = (resp as? HTTPURLResponse)?.statusCode ?? 0
                 guard status == 200 else { detail += "\(u.host ?? b): HTTP \(status) "; continue }
-                let pc = (try? JSONSerialization.jsonObject(with: data) as? [String: Any])?["pc"] as? String
-                return (b, pc, "")
+                let o = try? JSONSerialization.jsonObject(with: data) as? [String: Any]
+                return (b, o?["pc"] as? String, o?["id"] as? String, "")
             } catch {
                 let code = (error as? URLError)?.code.rawValue ?? 0
                 detail += "\(u.host ?? b): \(code) \(error.localizedDescription) "
             }
         }
-        return (nil, nil, detail)
+        return (nil, nil, nil, detail)
     }
 
     static func upload(file: URL, name: String, base: String, progress: ((Double) -> Void)? = nil) async throws {

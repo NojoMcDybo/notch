@@ -24,6 +24,7 @@ import { CalendarView } from "./kalender";
 import { BAR, Detach } from "./detach";
 import { DeviceCard, type DeviceInfo } from "./devicecard";
 import { Devices } from "./devices";
+import { PhoneCard, type PhoneInfo } from "./phonecard";
 import { PadCard, type PadInfo, type PadLive } from "./padcard";
 
 /** Zeile der iPhone-Kamera (cam.rs): eigene Karte mit Vorschau und Einstellungen (camcard.ts) */
@@ -231,6 +232,8 @@ const devCard = new DeviceCard(q("#notch"), {
   debounce: () => settings.mouse,
   setDebounce: (d) => { settings = { ...settings, mouse: d }; invoke("settings_set", { settings }).catch(() => {}); },
 });
+/** gekoppeltes iPhone; die Dateien kommen aus der Ablage */
+const phoneCard = new PhoneCard(q("#notch"), { changed: () => render(false), files: () => shelf.filter((i) => i.kind !== "folder").map((i) => i.path) });
 /** Geraete-Knopf: Kreise unter der Notch, aus denen die Karten entstehen */
 const devices = new Devices(q("#notch"), {
   changed: () => render(false),
@@ -238,7 +241,7 @@ const devices = new Devices(q("#notch"), {
   show: (id, from, k) => {
     // seitlich ist neben der aufgeklappten Notch kein Platz fuer die Karte
     if (dock !== "top") { foldLock = hoverRaw; setHover(false); }
-    if (id === "pods") airpods.openFrom(from, k.pods!); else if (id === "pad") padCard.openFrom(from, k.pad!); else devCard.openFrom(from, k[id]!);
+    if (id === "pods") airpods.openFrom(from, k.pods!); else if (id === "pad") padCard.openFrom(from, k.pad!); else if (id === "phone") phoneCard.openFrom(from, k.phone!); else devCard.openFrom(from, k[id]!);
   },
 });
 
@@ -889,7 +892,7 @@ function fillMid(clockAtEdge = false, free = false) {
 // ---------- iPhone-Austausch (share.rs) ----------
 
 type ShareDev = { fp: string; alias: string; model: string; recent: boolean };
-type ShareState = { on: boolean; running: boolean; error: string; ip: string; port: number; alias: string; devices: ShareDev[]; phone?: { name: string } | null };
+type ShareState = { on: boolean; running: boolean; error: string; ip: string; port: number; alias: string; devices: ShareDev[]; phone?: { name: string; present: boolean; battery: number | null } | null };
 type ShareQr = { url: string; svg: string; minutes?: number };
 let shareState: ShareState | null = null;
 /** QR-Code in der Ablage: Notch bleibt so lange offen (man greift ja zum iPhone) */
@@ -1049,20 +1052,46 @@ const gaming = () => gameMode || !!lolFocus();
 const quiet = () => fullscreen || gaming();
 
 /** Anruf und Anfrage bleiben mit ihren Knoepfen stehen, bis sie erledigt sind */
-const STICKY = ["notch:iphone:call", "notch:share:ask"];
+const PAIR = "notch:iphone:koppeln";
+const STICKY = ["notch:iphone:call", "notch:share:ask", PAIR];
 let stuck: string[] = [];
+
+function phoneIcon() {
+  const t = document.createElement("template");
+  t.innerHTML = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><rect x="6.5" y="2.5" width="11" height="19" rx="3"/><path d="M10.5 5.5h3"/></svg>';
+  return t.content;
+}
 
 function actNote(a: Activity): Note {
   const run = (id: string) => () => { invoke("activity_action", { id: a.id, action: id }).catch(() => {}); };
   return {
-    id: a.id, color: a.color, pic: iconEl(a), title: a.title, sub: a.subtitle || (a.app !== a.title ? a.app : ""),
+    id: a.id, color: a.color, pic: a.id === PAIR ? phoneIcon() : iconEl(a), title: a.title, sub: a.subtitle || (a.app !== a.title ? a.app : ""),
     right: a.value ? `${a.value}${a.unit ? ` ${a.unit}` : ""}` : "",
     score: !!a.value,
-    acts: a.actions.map((x, i) => ({ label: x.label, main: i === 0, color: ({ answer: "#2f9e4f", decline: "#d93a32" } as Record<string, string>)[a.id === "notch:iphone:call" ? x.id : ""], run: run(x.id) })),
+    round: a.id === PAIR,
+    acts: a.actions.map((x, i) => ({ into: a.id === PAIR && i === 0 ? intoPhone : undefined, label: x.label, main: i === 0, color: ({ answer: "#2f9e4f", decline: "#d93a32" } as Record<string, string>)[a.id === "notch:iphone:call" ? x.id : ""], run: run(x.id) })),
     open: a.open ? () => { invoke("activity_open", { id: a.id }).catch(() => {}); } : a.id === SHARE_TEXT ? run("copy") : undefined,
     hint: a.id === SHARE_TEXT ? "Kopieren" : undefined,
     sticky: STICKY.includes(a.id),
   };
+}
+
+/** Koppeln angenommen: aus der Kapsel wird der Kreis des iPhones, ausser dort haengt schon etwas */
+function intoPhone() {
+  if (devices.open || [airpods, sonosCard, padCard, devCard].some((c) => c.out)) return false;
+  return () => {
+    // den Akku meldet die App gleich nach dem Koppeln
+    devices.update("phone", devices.known.phone ?? { name: "iPhone", on: true, battery: null });
+    devices.hang("phone");
+  };
+}
+
+/** Stand des iPhones fuer Kreis und Karte */
+function onPhone() {
+  const p = shareState?.on ? shareState.phone : null;
+  const d: PhoneInfo | null = p ? { name: p.name, on: p.present, battery: p.battery } : null;
+  if (d) devices.update("phone", d); else if (shareState) devices.forget("phone");
+  phoneCard.update(d);
 }
 
 /** Anruf/Anfrage: zeigen, sobald es geht, und wieder weg, wenn sie erledigt sind */
@@ -2178,7 +2207,8 @@ function render(full = true) {
   const snCard = sonosCard.place(box, dock, !fullscreen);
   // gleicher Platz: der Controller wartet, solange eine der anderen Karten draussen ist
   const pcCard = padCard.place(box, dock, !fullscreen && !apCard && !snCard && !(side && state === "expanded"));
-  const dvCard = devCard.place(box, dock, !fullscreen && !apCard && !snCard && !pcCard && !(side && state === "expanded"));
+  const dvCard = devCard.place(box, dock, !fullscreen && !apCard && !snCard && !pcCard && !(side && state === "expanded"))
+    ?? phoneCard.place(box, dock, !fullscreen && !apCard && !snCard && !pcCard && !(side && state === "expanded"));
   // eine Karte kam von selbst heraus: die Kreise machen Platz
   if (devices.open && !devices.card && [airpods, sonosCard, padCard, devCard].some((c) => c.out)) devices.close();
   const dots = devices.place(box, dock, !fullscreen);
@@ -2295,11 +2325,15 @@ async function main() {
     if (a && a.id !== TIMER_ID && !STICKY.includes(a.id) && !quiet()) capsule.show(actNote(a));
   });
   await listen<PhoneMessage>("phone-message", (e) => onMessage(e.payload));
-  // Klick neben die Notch (Rust meldet ihn, das Fenster ist dort durchklickbar): Fehlermeldung, Hinweis, QR-Code und
+  // Klick neben die Notch (Rust meldet ihn, das Fenster ist dort durchklickbar): Fehlermeldung, Hinweis, QR-Code, Karten und
   // Tastaturfokus schliessen sich; Timer-Alarm und Anfragen vom iPhone bleiben, die will man bewusst beantworten
   await listen("outside-click", () => {
     audioRow.dismiss();
     sonosCard.close();
+    // Karten der Geraete samt Kreisen: eine Karte aus einem Kreis fliesst ueber ihn bis in die Notch zurueck
+    airpods.dismiss();
+    [padCard, devCard, phoneCard].forEach((c) => c.close());
+    if (!airpods.out) devices.close();
     if (voiceMode() === "panel") { voice.stop(); showVoice("off"); }
     if (!qrPanel.hidden) closeQr();
     (document.activeElement as HTMLElement | null)?.blur();
@@ -2396,7 +2430,8 @@ async function main() {
   });
   // iPhone: Knopf in der Ablage zeigt den QR-Code (aus: Einstellungen oeffnen)
   shareState = await invoke<ShareState>("share_status").catch(() => null);
-  await listen<ShareState>("share-state", (e) => { shareState = e.payload; render(false); });
+  onPhone();
+  await listen<ShareState>("share-state", (e) => { shareState = e.payload; onPhone(); render(false); });
   shareBtn.addEventListener("click", () => {
     if (!qrPanel.hidden) { closeQr(); return; }
     if (!shareState?.on) { openSettings("share"); return; }
@@ -2495,7 +2530,7 @@ async function main() {
   q(".dev-btn").addEventListener("click", () => {
     if (settingsOpen) invoke("settings_shut").catch(() => {});
     // offene Karten gehen in jedem Fall zu: in die Notch oder in ihren Kreis
-    [airpods, padCard, devCard].forEach((c) => c.close());
+    [airpods, padCard, devCard, phoneCard].forEach((c) => c.close());
     if (!devices.open && sonosCard.out) sonosCard.toggle();
     devices.toggle();
   });
